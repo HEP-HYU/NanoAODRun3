@@ -292,7 +292,7 @@ for key, value in unc_cat.items():
                 if 'ttbar' in line or 'LFV' in line: isTheory = True
                 #if 'ttbar' in line or 'LFV' in line or 'Single' in line: isTheory = True #To print ST theory unc
                 if not isTheory and isTheorySyst and 'hline' not in line and 'Total' not in line: continue
-                if (key in ['xsec', 'hdamp', 'tune', 'pdfalphas']) and 'LFV' in line:
+                if (key in ['xsec', 'hdamp', 'tune', 'pdfalphas', 'toppt']) and 'LFV' in line:
                     isTtbarTheorySyst = True
                     continue
                 if isTtbarTheorySyst and 'hline' in line:

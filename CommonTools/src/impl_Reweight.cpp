@@ -18,9 +18,11 @@
 using namespace std;
 
 void NanoAODAnalyzerrdframe::topPtReweight() {
-    _rlm = _rlm.Define("gentopcut", "abs(GenPart_pdgId) == 6 && GenPart_statusFlags & (1 << 13)")
+    // CMS-AN-2024-019 v9 Sec. 5.7 / CMS-AN-2025-214 Sec. 2.2.1: select generator top quarks with status == 62
+    _rlm = _rlm.Define("gentopcut", "abs(GenPart_pdgId) == 6 && GenPart_status == 62")
                .Define("GenPart_top_pt", "GenPart_pt[gentopcut]");
 
+    /* Legacy Run 2 LO MadGraph -> NLO POWHEG top pT reweighting (preserved for reference; disabled in Run 3 Option 4A)
     auto topPtLOtoNLO = [](floats toppt)->float {
 
         float out = 1.0;
@@ -40,6 +42,7 @@ void NanoAODAnalyzerrdframe::topPtReweight() {
         }
         return out;
     };
+    */
 
     auto topPtNLOtoNNLO = [](floats toppt)->floats {
 
@@ -50,48 +53,54 @@ void NanoAODAnalyzerrdframe::topPtReweight() {
         } else {
             float pt1 = toppt[0];
             float pt2 = toppt[1];
-            float nom_w1 = (0.103 * std::exp(-0.0118 * pt1) - 0.000134 * pt1 + 0.973);
-            float nom_w2 = (0.103 * std::exp(-0.0118 * pt2) - 0.000134 * pt2 + 0.973);
-            float nom_weight = std::sqrt(nom_w1 * nom_w2);
+            // 13 TeV NNLO QCD + NLO EW reweighting (CMS Top PAG)
+            double sf13_1 = 0.103 * std::exp(-0.0118 * pt1) - 0.000134 * pt1 + 0.973;
+            double sf13_2 = 0.103 * std::exp(-0.0118 * pt2) - 0.000134 * pt2 + 0.973;
+            // 13 -> 13.6 TeV extrapolation (CMS-AN-2024-019 v9 Sec. 5.7, CMS-AN-2025-214 Sec. 2.2.1; unclamped)
+            double sf136_1 = 0.991 + 0.000075 * pt1;
+            double sf136_2 = 0.991 + 0.000075 * pt2;
+            double nom_w1 = sf13_1 * sf136_1;
+            double nom_w2 = sf13_2 * sf136_2;
+            float nom_weight = static_cast<float>(std::sqrt(nom_w1 * nom_w2));
             out.emplace_back(nom_weight);
 
-            // blessed by TOP-22-003 team (ANv16) this goes to nom weight fct
+            // CMS-AN-2024-019: difference w.r.t. uncorrected shape (w = 1.0), symmetrised.
+            // Up = 2*nom_weight - 1.0 (2x correction), Down = 1.0 (uncorrected, 0x correction).
+            // Preserves exact bin-by-bin symmetry H_up - H_nom = -(H_dn - H_nom) by linearity.
+            float up = 2.0f * nom_weight - 1.0f;
+            float dn = 1.0f;
+            out.emplace_back(up); out.emplace_back(dn);
+
+            /* Legacy TOP-22-003 (ANv16) scale-variation lookup table (superseded by CMS-AN-2024-019 prescription above):
             std::vector<float> xbins = {0,100,200,300,400,500,600,700,800,900,1000,1100,1200,1300,1400,
                                         1500,1600,1700,1800,1900,2000,2100,2200,2300,2400,2500};
-            std::vector<float> unc_up = {0, 0.2634291, 0.125821, 0.1204998, 0.1185625, 0.1225926, 0.1286782,
-                                         0.1353967, 0.1415252, 0.1471104, 0.1555594, 0.1580664, 0.1604668,
-                                         0.163553, 0.1690409, 0.1725839, 0.1755679, 0.1779287, 0.1808263,
-                                         0.1841962, 0.1866275, 0.1877652, 0.1897599, 0.1920097, 0.20095 };
-            std::vector<float> unc_dn = {0, 0.4420274, 0.1457186, 0.1366773, 0.1278782, 0.1296307, 0.1372049,
-                                         0.1473315, 0.1561993, 0.1645779, 0.168799, 0.1779081, 0.1835472,
-                                         0.1903936, 0.1969376, 0.2013376, 0.2056985, 0.2082445, 0.214616,
-                                         0.2186682, 0.2240442, 0.2240283, 0.2287682, 0.2321543, 0.249874 };
-
-            if (pt1 >= 2500) pt1 = 2499;
-            if (pt2 >= 2500) pt2 = 2499;
-            int xbin1 = (std::upper_bound(xbins.begin(), xbins.end(), pt1)-1) - xbins.begin();
-            int xbin2 = (std::upper_bound(xbins.begin(), xbins.end(), pt2)-1) - xbins.begin();
-
-            float up = nom_weight + std::sqrt(std::pow((nom_w2 * unc_up.at(xbin1)), 2) * std::pow((nom_w1 * unc_up.at(xbin2)), 2));
-            float dn = nom_weight - std::sqrt(std::pow((nom_w2 * unc_dn.at(xbin1)), 2) * std::pow((nom_w1 * unc_dn.at(xbin2)), 2));
-            out.emplace_back(up); out.emplace_back(dn);
+            std::vector<float> unc_up = {0, 0.2634291, ...};
+            std::vector<float> unc_dn = {0, 0.4420274, ...};
+            */
         }
 
         return out;
     };
 
-    // NLO ttbar: NLO to theory weight
+    // Strip directory prefix so parent directory names containing "LFV" cannot interfere with sample matching
+    std::string baseName = _outfilename;
+    size_t lastSlash = baseName.find_last_of("/\\");
+    if (lastSlash != std::string::npos) baseName = baseName.substr(lastSlash + 1);
+
+    // Apply NNLO+EW (13 -> 13.6 TeV) top pT reweighting to SM POWHEG ttbar only;
+    // LO MadGraph TTto*LFV* signals stay unweighted {1.0, 1.0, 1.0} per CMS TOP PAG policy.
     // https://twiki.cern.ch/twiki/bin/view/CMS/TopPtReweighting#TOP_PAG_corrections_based_on_the
-    if (_outfilename.find("TTto") != std::string::npos) {
+    if (baseName.find("TTto") != std::string::npos && baseName.find("LFV") == std::string::npos) {
         _rlm = _rlm.Define("TopPtWeight", topPtNLOtoNNLO, {"GenPart_top_pt"});
-    } else if (_outfilename.find("TT_LFV") != std::string::npos) {
+    /* Legacy Run 2 TT_LFV LO->NLO+NNLO branch (disabled in Run 3 Option 4A):
+    } else if (baseName.find("TT_LFV") != std::string::npos) {
         _rlm = _rlm.Define("TopPtWeight_LO", topPtLOtoNLO, {"GenPart_top_pt"})
                    .Define("TopPtWeight_NLO", topPtNLOtoNNLO, {"GenPart_top_pt"})
-                   //.Define("TopPtWeight", "TopPtWeight_LO * TopPtWeight_NLO");
                    .Define("TopPtWeight", "floats v{TopPtWeight_LO * TopPtWeight_NLO[0],\
                                                     TopPtWeight_NLO[1] + (TopPtWeight_LO - 1) * TopPtWeight_NLO[0],\
                                                     TopPtWeight_NLO[2] + (TopPtWeight_LO - 1) * TopPtWeight_NLO[0]};\
-                                                    return v;"); //keep magnitude of error but change nominal value
+                                                    return v;");
+    */
     } else {
         _rlm = _rlm.Define("TopPtWeight", "floats v{1.0, 1.0, 1.0}; return v;");
     }
