@@ -1,6 +1,5 @@
-## Changes: 2025-12-15 (Added promptMVA electron ID SF and updated syst/stat splitting)
+## Changes: 2026-12-01 (Update EGM SFs (electron.json.gz, photon.json.gz))
 
-Merge Request: [!3](https://gitlab.cern.ch/cms-analysis-corrections/EGM/Run3-23CSep23-Summer23-NanoAODv12/-/merge_requests/3)
+Merge Request: [!5](https://gitlab.cern.ch/cms-analysis-corrections/EGM/Run3-23CSep23-Summer23-NanoAODv12/-/merge_requests/5)
 
-- Added promptMVA electron ID SF 
-- updated syst/stat splitting
+- Technical change on the splitting of the systematic/statistical uncertainty of the SF. The total uncertainty and the SF values are unchanged.
