@@ -469,9 +469,9 @@
         "xsec": 97.76
     },
     {
-        "DataSetName": "/TBbarQtoLNu-t-channel-4FS_TuneCP5_13p6TeV_powheg-madspin-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM",
+        "DataSetName": "/TBbarQtoLNu-t-channel-4FS_TuneCP5_13p6TeV_powheg-madspin-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v8/NANOAODSIM",
         "name": "TBbarQtoLNu_t-channel",
-        "nevt": 44258039,
+        "nevt": 44212000,
         "path": "",
         "xsec": 47.24
     },
@@ -483,9 +483,9 @@
         "xsec": 58.79
     },
     {
-        "DataSetName": "/TbarBQtoLNu-t-channel-4FS_TuneCP5_13p6TeV_powheg-madspin-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v2/NANOAODSIM",
+        "DataSetName": "/TbarBQtoLNu-t-channel-4FS_TuneCP5_13p6TeV_powheg-madspin-pythia8/RunIII2024Summer24NanoAODv15-150X_mcRun3_2024_realistic_v2-v8/NANOAODSIM",
         "name": "TbarBQtoLNu_t-channel",
-        "nevt": 22102160,
+        "nevt": 21997608,
         "path": "",
         "xsec": 28.41
     },
