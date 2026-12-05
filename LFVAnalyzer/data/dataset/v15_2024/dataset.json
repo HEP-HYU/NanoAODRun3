@@ -1,112 +1,112 @@
 [
     {
         "DataSetName": "/EGamma0/Run2024C-MINIv6NANOv15-v1/NANOAOD",
-        "name": "EGamma0-C",
+        "name": "Egamma0-C",
         "nevt": 157351226,
         "path": "",
         "xsec": 0.0
     },
     {
         "DataSetName": "/EGamma0/Run2024D-MINIv6NANOv15-v1/NANOAOD",
-        "name": "EGamma0-D",
+        "name": "Egamma0-D",
         "nevt": 156558757,
         "path": "",
         "xsec": 0.0
     },
     {
         "DataSetName": "/EGamma0/Run2024E-MINIv6NANOv15-v1/NANOAOD",
-        "name": "EGamma0-E",
+        "name": "Egamma0-E",
         "nevt": 249417634,
         "path": "",
         "xsec": 0.0
     },
     {
         "DataSetName": "/EGamma0/Run2024F-MINIv6NANOv15-v1/NANOAOD",
-        "name": "EGamma0-F",
+        "name": "Egamma0-F",
         "nevt": 638196622,
         "path": "",
         "xsec": 0.0
     },
     {
         "DataSetName": "/EGamma0/Run2024G-MINIv6NANOv15-v2/NANOAOD",
-        "name": "EGamma0-G",
+        "name": "Egamma0-G",
         "nevt": 903520258,
         "path": "",
         "xsec": 0.0
     },
     {
         "DataSetName": "/EGamma0/Run2024H-MINIv6NANOv15-v2/NANOAOD",
-        "name": "EGamma0-H",
+        "name": "Egamma0-H",
         "nevt": 134680448,
         "path": "",
         "xsec": 0.0
     },
     {
         "DataSetName": "/EGamma0/Run2024I-MINIv6NANOv15-v1/NANOAOD",
-        "name": "EGamma0-I-v1",
+        "name": "Egamma0-I-v1",
         "nevt": 132904290,
         "path": "",
         "xsec": 0.0
     },
     {
         "DataSetName": "/EGamma0/Run2024I-MINIv6NANOv15_v2-v1/NANOAOD",
-        "name": "EGamma0-I-v2",
+        "name": "Egamma0-I-v2",
         "nevt": 150687674,
         "path": "",
         "xsec": 0.0
     },
     {
         "DataSetName": "/EGamma1/Run2024C-MINIv6NANOv15-v1/NANOAOD",
-        "name": "EGamma1-C",
+        "name": "Egamma1-C",
         "nevt": 157860731,
         "path": "",
         "xsec": 0.0
     },
     {
         "DataSetName": "/EGamma1/Run2024D-MINIv6NANOv15-v1/NANOAOD",
-        "name": "EGamma1-D",
+        "name": "Egamma1-D",
         "nevt": 156275778,
         "path": "",
         "xsec": 0.0
     },
     {
         "DataSetName": "/EGamma1/Run2024E-MINIv6NANOv15-v1/NANOAOD",
-        "name": "EGamma1-E",
+        "name": "Egamma1-E",
         "nevt": 249489829,
         "path": "",
         "xsec": 0.0
     },
     {
         "DataSetName": "/EGamma1/Run2024F-MINIv6NANOv15-v1/NANOAOD",
-        "name": "EGamma1-F",
+        "name": "Egamma1-F",
         "nevt": 631079889,
         "path": "",
         "xsec": 0.0
     },
     {
         "DataSetName": "/EGamma1/Run2024G-MINIv6NANOv15-v2/NANOAOD",
-        "name": "EGamma1-G",
+        "name": "Egamma1-G",
         "nevt": 903441926,
         "path": "",
         "xsec": 0.0
     },
     {
         "DataSetName": "/EGamma1/Run2024H-MINIv6NANOv15-v1/NANOAOD",
-        "name": "EGamma1-H",
+        "name": "Egamma1-H",
         "nevt": 134835799,
         "path": "",
         "xsec": 0.0
     },
     {
         "DataSetName": "/EGamma1/Run2024I-MINIv6NANOv15-v1/NANOAOD",
-        "name": "EGamma1-I-v1",
+        "name": "Egamma1-I-v1",
         "nevt": 132903874,
         "path": "",
         "xsec": 0.0
     },
     {
         "DataSetName": "/EGamma1/Run2024I-MINIv6NANOv15_v2-v1/NANOAOD",
-        "name": "EGamma1-I-v2",
+        "name": "Egamma1-I-v2",
         "nevt": 150687112,
         "path": "",
         "xsec": 0.0
