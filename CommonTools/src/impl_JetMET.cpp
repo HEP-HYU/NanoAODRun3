@@ -1,6 +1,7 @@
 #include "NanoAODAnalyzerrdframe.h"
 #include <iostream>
 #include <algorithm>
+#include <cmath>
 #include <vector>
 #include <fstream>
 #include <sstream>
@@ -74,6 +75,7 @@ void NanoAODAnalyzerrdframe::setupJetMETCorrection(string jecFile, string jecYea
     _rlm = _rlm.Define("Jet_pt_corr", applyJes, {"Jet_pt", "Jet_eta", "Jet_phi", "Jet_area", "Jet_rawFactor", "Rho_fixedGridRhoFastjetAll", "run", "Jet_pt"})
                .Redefine("Jet_mass", applyJes, {"Jet_pt", "Jet_eta", "Jet_phi", "Jet_area", "Jet_rawFactor", "Rho_fixedGridRhoFastjetAll", "run", "Jet_mass"});
     _rlm = _rlm.Redefine("Jet_pt", "Jet_pt_corr");
+    _rlm = _rlm.Define("Jet_pt_preJER", "Jet_pt");
 
     // JER: only for MC. jercReader is a local unique_ptr; _jerReso/_jerSF are raw pointers
     // into jercReader's memory. On data this block is skipped so the pointers never dangle.
@@ -83,9 +85,9 @@ void NanoAODAnalyzerrdframe::setupJetMETCorrection(string jecFile, string jecYea
         auto jerReader = loadCorrectionSet("data/JME/jer_smear.json.gz");
         auto _jerSmear = jerReader->at("JERSmear");
 
-        auto applyJer = [this, _jerReso, _jerSF, _jerSmear](floats jetpts, floats jetetas, floats jetphis, shorts genidxs, floats genpts, floats genetas, floats genphis, float rho, ULong64_t event, floats toCorr)->floats {
-            floats corrfactors;
-            corrfactors.reserve(jetpts.size());
+        auto calcJerNom = [_jerReso, _jerSF, _jerSmear](floats jetpts, floats jetetas, floats jetphis, shorts genidxs, floats genpts, floats genetas, floats genphis, float rho, ULong64_t event)->floats {
+            floats scales;
+            scales.reserve(jetpts.size());
 
             for (size_t i=0; i<jetpts.size(); i++){
                 float genPtForSmear = -1.0;
@@ -93,10 +95,10 @@ void NanoAODAnalyzerrdframe::setupJetMETCorrection(string jecFile, string jecYea
                 if (genidx >= 0 && (static_cast<size_t>(genidx) >= genpts.size() ||
                                     static_cast<size_t>(genidx) >= genetas.size() ||
                                     static_cast<size_t>(genidx) >= genphis.size())) {
-                    std::cerr << "[ERROR] setupJetMETCorrection (applyJer): Jet_genJetIdx (" << genidx
+                    std::cerr << "[ERROR] setupJetMETCorrection (calcJerNom): Jet_genJetIdx (" << genidx
                               << ") out of bounds (nGenJet=" << genpts.size() << ") at jet " << i
                               << ", event=" << event << std::endl;
-                    throw std::runtime_error("setupJetMETCorrection (applyJer): Jet_genJetIdx out of bounds");
+                    throw std::runtime_error("setupJetMETCorrection (calcJerNom): Jet_genJetIdx out of bounds");
                 }
                 try {
                     float reso = _jerReso->evaluate({jetetas[i], jetpts[i], rho});
@@ -106,6 +108,7 @@ void NanoAODAnalyzerrdframe::setupJetMETCorrection(string jecFile, string jecYea
 
                     if (genidx >= 0){
                         float dPhi = std::abs(genphis[genidx] - jetphis[i]);
+                        if (dPhi > static_cast<float>(M_PI)) dPhi = 2.0f * static_cast<float>(M_PI) - dPhi;
                         float dEta = std::abs(genetas[genidx] - jetetas[i]);
                         float dR2 = dPhi*dPhi + dEta*dEta;
                         if (dR2 < 0.04 && std::abs(jetpts[i]-genpts[genidx]) < (3*reso*jetpts[i])) {
@@ -114,21 +117,23 @@ void NanoAODAnalyzerrdframe::setupJetMETCorrection(string jecFile, string jecYea
                     }
                     float smear = _jerSmear->evaluate({jetpts[i], jetetas[i], genPtForSmear, rho, int(event), reso, sf});
                     float corr = (std::isfinite(smear) && smear > 0.0) ? smear : 1.0;
-                    float corrfactor = toCorr[i] * corr;
-                    corrfactors.emplace_back(corrfactor);
+                    scales.emplace_back(corr);
                 } catch (const std::exception &e) {
-                    std::cerr << "[ERROR] setupJetMETCorrection (applyJer): evaluate failed (jet " << i
+                    std::cerr << "[ERROR] setupJetMETCorrection (calcJerNom): evaluate failed (jet " << i
                               << ", pt=" << jetpts[i] << ", eta=" << jetetas[i] << ", genidx=" << genidx
                               << ", genPt=" << genPtForSmear << ", rho=" << rho << ", event=" << event
                               << "): " << e.what() << std::endl;
                     throw;
                 }
             }
-            return corrfactors;
+            return scales;
         };
-        _rlm = _rlm.Redefine("Jet_pt_corr", applyJer, {"Jet_pt", "Jet_eta", "Jet_phi", "Jet_genJetIdx", "GenJet_pt", "GenJet_eta", "GenJet_phi", "Rho_fixedGridRhoFastjetAll", "event", "Jet_pt"})
-                   .Redefine("Jet_mass",    applyJer, {"Jet_pt", "Jet_eta", "Jet_phi", "Jet_genJetIdx", "GenJet_pt", "GenJet_eta", "GenJet_phi", "Rho_fixedGridRhoFastjetAll", "event", "Jet_mass"})
-                   .Redefine("Jet_pt", "Jet_pt_corr");
+        _rlm = _rlm.Define("Jet_jer_nom", calcJerNom, {"Jet_pt", "Jet_eta", "Jet_phi", "Jet_genJetIdx", "GenJet_pt", "GenJet_eta", "GenJet_phi", "Rho_fixedGridRhoFastjetAll", "event"})
+                   .Redefine("Jet_pt_corr", "Jet_pt * Jet_jer_nom")
+                   .Redefine("Jet_mass",    "Jet_mass * Jet_jer_nom")
+                   .Redefine("Jet_pt",      "Jet_pt_corr");
+    } else {
+        _rlm = _rlm.Define("Jet_jer_nom", [](const floats &pts) { return floats(pts.size(), 1.0f); }, {"Jet_pt"});
     }
 
     // -------------------------------------------------------------------------
@@ -136,7 +141,8 @@ void NanoAODAnalyzerrdframe::setupJetMETCorrection(string jecFile, string jecYea
     // Propagate nominal JEC (and for MC, nominal JER smearing) to PuppiMET (and MET).
     // Baseline: RawPuppiMET_pt, RawPuppiMET_phi.
     // Jets: standard AK4 jets (Jet_) and low-pT MET jets (CorrT1METJet_).
-    // Muon-subtracted raw pT used for L1FastJet; Delta pT = pT_full - pT_L1.
+    // Evaluate L1, L2, L2L3Residual, and nominal JER on muon-subtracted raw pT;
+    // Delta pT = pT_full_musub - pT_L1.
     // -------------------------------------------------------------------------
 
     // 1. Check mandatory EM fraction branches
@@ -145,14 +151,12 @@ void NanoAODAnalyzerrdframe::setupJetMETCorrection(string jecFile, string jecYea
         throw std::runtime_error("setupJetMETCorrection: missing Jet EM fraction branches");
     }
 
-    // 2. Safe wrappers for Jet muon subtraction branches
-    const bool hasJetMuSub = isDefined("Jet_muonSubtrFactor");
-    if (!hasJetMuSub) {
-        std::cerr << "[ERROR] setupJetMETCorrection: 'Jet_muonSubtrFactor' branch not found! Falling back to raw jet pT without muon subtraction." << std::endl;
-        _rlm = _rlm.Define("Jet_muonSubtrFactor_safe", [](const floats &pts) { return floats(pts.size(), 0.0f); }, {"Jet_pt"});
-    } else {
-        _rlm = _rlm.Define("Jet_muonSubtrFactor_safe", "Jet_muonSubtrFactor");
+    // 2. Mandatory Jet_muonSubtrFactor (present in all NanoAOD v12/v15) and optional Jet_muonSubtrDeltaPhi (v15 only)
+    if (!isDefined("Jet_muonSubtrFactor")) {
+        std::cerr << "[ERROR] setupJetMETCorrection: 'Jet_muonSubtrFactor' branch not found! Cannot compute muon-subtracted Type-1 MET." << std::endl;
+        throw std::runtime_error("setupJetMETCorrection: missing Jet_muonSubtrFactor branch");
     }
+    _rlm = _rlm.Define("Jet_muonSubtrFactor_safe", "Jet_muonSubtrFactor");
 
     const bool hasJetMuDeltaPhi = isDefined("Jet_muonSubtrDeltaPhi");
     if (!hasJetMuDeltaPhi) {
@@ -201,18 +205,14 @@ void NanoAODAnalyzerrdframe::setupJetMETCorrection(string jecFile, string jecYea
         }
     }
 
-    // 4. Safe baseline for PuppiMET
-    const bool hasRawPuppiMET = isDefined("RawPuppiMET_pt") && isDefined("RawPuppiMET_phi");
-    if (!hasRawPuppiMET) {
-        std::cerr << "[ERROR] setupJetMETCorrection: 'RawPuppiMET_pt' or 'RawPuppiMET_phi' not found! Falling back to delta propagation from PuppiMET_pt/phi." << std::endl;
-        _rlm = _rlm.Define("RawPuppiMET_pt_safe",  "PuppiMET_pt")
-                   .Define("RawPuppiMET_phi_safe", "PuppiMET_phi")
-                   .Define("rawPuppi_flag",        []() { return 0.0f; });
-    } else {
-        _rlm = _rlm.Define("RawPuppiMET_pt_safe",  "RawPuppiMET_pt")
-                   .Define("RawPuppiMET_phi_safe", "RawPuppiMET_phi")
-                   .Define("rawPuppi_flag",        []() { return 1.0f; });
+    // 4. Mandatory baseline for PuppiMET (present in all NanoAOD v12/v15)
+    if (!isDefined("RawPuppiMET_pt") || !isDefined("RawPuppiMET_phi")) {
+        std::cerr << "[ERROR] setupJetMETCorrection: 'RawPuppiMET_pt' or 'RawPuppiMET_phi' branch not found! Cannot compute Type-1 PuppiMET." << std::endl;
+        throw std::runtime_error("setupJetMETCorrection: missing RawPuppiMET branches");
     }
+    _rlm = _rlm.Define("RawPuppiMET_pt_safe",  "RawPuppiMET_pt")
+               .Define("RawPuppiMET_phi_safe", "RawPuppiMET_phi")
+               .Define("rawPuppi_flag",        []() { return 1.0f; });
 
     if (isDefined("RawPuppiMET_sumEt")) {
         _rlm = _rlm.Define("RawPuppiMET_sumEt_safe", "RawPuppiMET_sumEt");
@@ -225,7 +225,7 @@ void NanoAODAnalyzerrdframe::setupJetMETCorrection(string jecFile, string jecYea
     // 5. Unified Type-1 MET calculation lambda
     auto calcType1MET = [this, _L1FastJet, _L2Relative, _L2L3Residual, dataMc](
         float rawmet_pt, float rawmet_phi, float rawmet_sumEt, float raw_flag,
-        const floats &jetpts_uncorr, const floats &jetpts_full,
+        const floats &jetpts_uncorr, const floats &jetpts_full, const floats &jetjernom,
         const floats &jetetas, const floats &jetphis, const floats &jetareas,
         const floats &jetrawf, const floats &jetmuonf, const floats &jetmuondphi,
         const floats &chEmEF, const floats &neEmEF,
@@ -234,11 +234,11 @@ void NanoAODAnalyzerrdframe::setupJetMETCorrection(string jecFile, string jecYea
         const floats &corrT1_EmEF,
         float rho, unsigned int run) -> floats {
 
-        if (jetpts_uncorr.size() != jetpts_full.size() || jetpts_uncorr.size() != jetetas.size() ||
-            jetpts_uncorr.size() != jetphis.size() || jetpts_uncorr.size() != jetareas.size() ||
-            jetpts_uncorr.size() != jetrawf.size() || jetpts_uncorr.size() != jetmuonf.size() ||
-            jetpts_uncorr.size() != jetmuondphi.size() || jetpts_uncorr.size() != chEmEF.size() ||
-            jetpts_uncorr.size() != neEmEF.size()) {
+        if (jetpts_uncorr.size() != jetpts_full.size() || jetpts_uncorr.size() != jetjernom.size() ||
+            jetpts_uncorr.size() != jetetas.size() || jetpts_uncorr.size() != jetphis.size() ||
+            jetpts_uncorr.size() != jetareas.size() || jetpts_uncorr.size() != jetrawf.size() ||
+            jetpts_uncorr.size() != jetmuonf.size() || jetpts_uncorr.size() != jetmuondphi.size() ||
+            jetpts_uncorr.size() != chEmEF.size() || jetpts_uncorr.size() != neEmEF.size()) {
             std::cerr << "[ERROR] setupJetMETCorrection: Jet vector size mismatch in calcType1MET!" << std::endl;
             throw std::runtime_error("setupJetMETCorrection: Jet vector size mismatch");
         }
@@ -254,27 +254,44 @@ void NanoAODAnalyzerrdframe::setupJetMETCorrection(string jecFile, string jecYea
         double mety = static_cast<double>(rawmet_pt) * std::sin(static_cast<double>(rawmet_phi));
         double sumEt_shift = 0.0;
 
-        // 5a. Loop over standard AK4 jets
+        // 5a. Loop over standard AK4 jets (full JEC + nominal JER evaluated on muon-subtracted raw pT)
         for (size_t i = 0; i < jetpts_uncorr.size(); i++) {
             float rawFact = (1.0f - jetrawf[i]);
             float rawjetpt = jetpts_uncorr[i] * rawFact;
             float rawjetpt_musub = rawjetpt * (1.0f - jetmuonf[i]);
-            float L1corr = 1.0f;
+            if (rawjetpt_musub <= 0.0f) continue;
+
+            float pT_L1 = 0.0f;
+            float pT_JEC_musub = 0.0f;
             try {
-                L1corr = _L1FastJet->evaluate({jetareas[i], jetetas[i], rawjetpt_musub, rho});
+                float L1corr = _L1FastJet->evaluate({jetareas[i], jetetas[i], rawjetpt_musub, rho});
+                pT_L1 = rawjetpt_musub * L1corr;
+
+                float L2corr = 1.0f;
+                if (_isRun24 || _isRun23BPix)
+                    L2corr = _L2Relative->evaluate({jetetas[i], jetphis[i], pT_L1});
+                else
+                    L2corr = _L2Relative->evaluate({jetetas[i], pT_L1});
+                float pT_L2 = pT_L1 * L2corr;
+
+                float L2L3corr = 1.0f;
+                if (dataMc) {
+                    L2L3corr = _L2L3Residual->evaluate({float(run), jetetas[i], pT_L2});
+                }
+                pT_JEC_musub = pT_L2 * L2L3corr;
             } catch (const std::exception &e) {
                 std::cerr << "[ERROR] setupJetMETCorrection (calcType1MET AK4): evaluate failed (jet " << i
+                          << ", run=" << run << ", dataMc=" << dataMc << ", rawPt=" << rawjetpt
                           << ", rawPtMusub=" << rawjetpt_musub << ", eta=" << jetetas[i]
-                          << ", area=" << jetareas[i] << ", rho=" << rho << "): " << e.what() << std::endl;
+                          << ", phi=" << jetphis[i] << ", area=" << jetareas[i] << ", rho=" << rho << "): " << e.what() << std::endl;
                 throw;
             }
-            float pT_L1 = rawjetpt_musub * L1corr;
-            float pT_full = jetpts_full[i];
+            float pT_full_musub = pT_JEC_musub * jetjernom[i];
 
             float emFraction = chEmEF[i] + neEmEF[i];
-            // Selection per CMS_jmeType1METCorrection.pdf Section 1.4: pT_full > 15 GeV, |eta| < 5.2, EM fraction < 0.9
-            if (pT_full > 15.0f && std::abs(jetetas[i]) < 5.2f && emFraction < 0.9f) {
-                float dpt = isRaw ? (pT_full - pT_L1) : (pT_full - jetpts_uncorr[i]);
+            // Selection per CMS_jmeType1METCorrection.pdf Section 1.4: pT_full_musub > 15 GeV, |eta| < 5.2, EM fraction < 0.9
+            if (pT_full_musub > 15.0f && std::abs(jetetas[i]) < 5.2f && emFraction < 0.9f) {
+                float dpt = isRaw ? (pT_full_musub - pT_L1) : (jetpts_full[i] - jetpts_uncorr[i]);
                 float phi = jetphis[i] + jetmuondphi[i];
                 metx -= static_cast<double>(dpt) * std::cos(static_cast<double>(phi));
                 mety -= static_cast<double>(dpt) * std::sin(static_cast<double>(phi));
@@ -286,6 +303,7 @@ void NanoAODAnalyzerrdframe::setupJetMETCorrection(string jecFile, string jecYea
         for (size_t j = 0; j < corrT1_rawPt.size(); j++) {
             float rawPt = corrT1_rawPt[j];
             float rawPt_musub = rawPt * (1.0f - corrT1_muonf[j]);
+            if (rawPt_musub <= 0.0f) continue;
             float pT_L1 = 0.0f;
             float pT_full = 0.0f;
             try {
@@ -333,7 +351,7 @@ void NanoAODAnalyzerrdframe::setupJetMETCorrection(string jecFile, string jecYea
     // 6. Redefine PuppiMET branches
     _rlm = _rlm.Define("Type1_PuppiMET_vec", calcType1MET,
                        {"RawPuppiMET_pt_safe", "RawPuppiMET_phi_safe", "RawPuppiMET_sumEt_safe", "rawPuppi_flag",
-                        "Jet_pt_uncorr", "Jet_pt",
+                        "Jet_pt_uncorr", "Jet_pt", "Jet_jer_nom",
                         "Jet_eta", "Jet_phi", "Jet_area",
                         "Jet_rawFactor", "Jet_muonSubtrFactor_safe", "Jet_muonSubtrDeltaPhi_safe",
                         "Jet_chEmEF", "Jet_neEmEF",
@@ -374,7 +392,7 @@ void NanoAODAnalyzerrdframe::setupJetMETCorrection(string jecFile, string jecYea
 
         _rlm = _rlm.Define("Type1_PFMET_vec", calcType1MET,
                            {"RawMET_pt_safe", "RawMET_phi_safe", "RawMET_sumEt_safe", "rawPF_flag",
-                            "Jet_pt_uncorr", "Jet_pt",
+                            "Jet_pt_uncorr", "Jet_pt", "Jet_jer_nom",
                             "Jet_eta", "Jet_phi", "Jet_area",
                             "Jet_rawFactor", "Jet_muonSubtrFactor_safe", "Jet_muonSubtrDeltaPhi_safe",
                             "Jet_chEmEF", "Jet_neEmEF",

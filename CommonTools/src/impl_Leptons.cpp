@@ -1,6 +1,7 @@
 #include "NanoAODAnalyzerrdframe.h"
 #include <iostream>
 #include <algorithm>
+#include <stdexcept>
 #include <vector>
 #include <fstream>
 #include <sstream>
@@ -37,14 +38,16 @@ void NanoAODAnalyzerrdframe::calculateMuonSF(string muonid, string muoniso, stri
     }
 
     if (muonEraFolder.empty() || muonid.empty() || muoniso.empty() || muonhlt.empty()) {
-        std::cerr << "[ERROR] calculateMuonSF: muonEraFolder ('" << muonEraFolder
-                  << "'), muonid ('" << muonid << "'), muoniso ('" << muoniso
-                  << "'), or muonhlt ('" << muonhlt << "') is empty!" << std::endl;
-        return;
+        std::string msg = "[ERROR] calculateMuonSF: muonEraFolder ('" + muonEraFolder +
+                          "'), muonid ('" + muonid + "'), muoniso ('" + muoniso +
+                          "'), or muonhlt ('" + muonhlt + "') is empty!";
+        std::cerr << msg << std::endl;
+        throw std::runtime_error(msg);
     }
     if (!isDefined("Muon_pt") || !isDefined("Muon_eta")) {
-        std::cerr << "[ERROR] calculateMuonSF: Missing required Muon_pt or Muon_eta branch!" << std::endl;
-        return;
+        std::string msg = "[ERROR] calculateMuonSF: Missing required Muon_pt or Muon_eta branch!";
+        std::cerr << msg << std::endl;
+        throw std::runtime_error(msg);
     }
 
     auto muonSFreader = loadCorrectionSet("data/MuonSF/" + muonEraFolder + "/muon_Z.json.gz");
@@ -59,9 +62,10 @@ void NanoAODAnalyzerrdframe::calculateMuonSF(string muonid, string muoniso, stri
 
         if (pt.size() == 1){
             if (eta.size() != pt.size()) {
-                std::cerr << "[ERROR] calculateMuonSF (ID): Size mismatch between Muon_pt (" << pt.size()
-                          << ") and Muon_eta (" << eta.size() << ")!" << std::endl;
-                return {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
+                std::string msg = "[ERROR] calculateMuonSF (ID): Size mismatch between Muon_pt (" +
+                                  std::to_string(pt.size()) + ") and Muon_eta (" + std::to_string(eta.size()) + ")!";
+                std::cerr << msg << std::endl;
+                throw std::runtime_error(msg);
             }
             try {
                 float sf      = _muonid->evaluate({eta[0], pt[0], "nominal"});
@@ -94,9 +98,10 @@ void NanoAODAnalyzerrdframe::calculateMuonSF(string muonid, string muoniso, stri
 
         if (pt.size() == 1){
             if (eta.size() != pt.size()) {
-                std::cerr << "[ERROR] calculateMuonSF (Iso): Size mismatch between Muon_pt (" << pt.size()
-                          << ") and Muon_eta (" << eta.size() << ")!" << std::endl;
-                return {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
+                std::string msg = "[ERROR] calculateMuonSF (Iso): Size mismatch between Muon_pt (" +
+                                  std::to_string(pt.size()) + ") and Muon_eta (" + std::to_string(eta.size()) + ")!";
+                std::cerr << msg << std::endl;
+                throw std::runtime_error(msg);
             }
             try {
                 float sf      = _muoniso->evaluate({eta[0], pt[0], "nominal"});
@@ -128,9 +133,10 @@ void NanoAODAnalyzerrdframe::calculateMuonSF(string muonid, string muoniso, stri
 
         if (pt.size() == 1) {
             if (eta.size() != pt.size()) {
-                std::cerr << "[ERROR] calculateMuonSF (Trg): Size mismatch between Muon_pt (" << pt.size()
-                          << ") and Muon_eta (" << eta.size() << ")!" << std::endl;
-                return {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
+                std::string msg = "[ERROR] calculateMuonSF (Trg): Size mismatch between Muon_pt (" +
+                                  std::to_string(pt.size()) + ") and Muon_eta (" + std::to_string(eta.size()) + ")!";
+                std::cerr << msg << std::endl;
+                throw std::runtime_error(msg);
             }
             try {
                 float sf      = _muontrg->evaluate({eta[0], pt[0], "nominal"});
@@ -264,8 +270,9 @@ void NanoAODAnalyzerrdframe::applyMuonScaleSmearing() {
     }
 
     if (muonEraFolder.empty()) {
-        std::cerr << "[ERROR] [ScaReKIT] Era not recognized for Run 3 muon scale/smearing!" << std::endl;
-        return;
+        std::string msg = "[ERROR] [ScaReKIT] Era not recognized for Run 3 muon scale/smearing (year='" + _year + "')!";
+        std::cerr << msg << std::endl;
+        throw std::runtime_error(msg);
     }
 
     const bool isPostSkim = isDefined("nmuonpass");
@@ -273,8 +280,11 @@ void NanoAODAnalyzerrdframe::applyMuonScaleSmearing() {
 
     if (isPostSkim) {
         if (!hasPtUncor) {
-            std::cerr << "[ERROR] [ScaReKIT] Muon_pt_uncor branch is missing in skimmed input! Applying ScaReKIT on Muon_pt in Process stage for backward compatibility." << std::endl;
-        } else if (_isData || (_syst.find("muonscale") == std::string::npos && _syst.find("muonsmear") == std::string::npos)) {
+            std::string msg = "[ERROR] [ScaReKIT] Muon_pt_uncor branch is missing in skimmed input!";
+            std::cerr << msg << std::endl;
+            throw std::runtime_error(msg);
+        }
+        if (_isData || (_syst.find("muonscale") == std::string::npos && _syst.find("muonsmear") == std::string::npos)) {
             std::cout << "[ScaReKIT] Nominal Muon_pt and PuppiMET already corrected in Skim [syst=" << _syst << "]." << std::endl;
             return;
         }
@@ -283,8 +293,9 @@ void NanoAODAnalyzerrdframe::applyMuonScaleSmearing() {
     if (!isDefined("Muon_pt") || !isDefined("Muon_eta") || !isDefined("Muon_phi") ||
         !isDefined("Muon_charge") || !isDefined("Muon_nTrackerLayers") ||
         !isDefined("event") || !isDefined("luminosityBlock")) {
-        std::cerr << "[ERROR] [ScaReKIT] Missing required Muon branches (Muon_pt, Muon_eta, Muon_phi, Muon_charge, Muon_nTrackerLayers, event, or luminosityBlock)!" << std::endl;
-        return;
+        std::string msg = "[ERROR] [ScaReKIT] Missing required Muon branches (Muon_pt, Muon_eta, Muon_phi, Muon_charge, Muon_nTrackerLayers, event, or luminosityBlock)!";
+        std::cerr << msg << std::endl;
+        throw std::runtime_error(msg);
     }
 
     std::string scareFile = "data/MuonSF/" + muonEraFolder + "/muon_scalesmearing.json.gz";
@@ -302,10 +313,11 @@ void NanoAODAnalyzerrdframe::applyMuonScaleSmearing() {
         out.reserve(pts.size());
         if (etas.size() != pts.size() || phis.size() != pts.size() ||
             charges.size() != pts.size() || nLayers.size() != pts.size()) {
-            std::cerr << "[ERROR] [ScaReKIT] Size mismatch among Muon branches: pt=" << pts.size()
-                      << ", eta=" << etas.size() << ", phi=" << phis.size()
-                      << ", charge=" << charges.size() << ", nTrackerLayers=" << nLayers.size() << std::endl;
-            return pts;
+            std::string msg = "[ERROR] [ScaReKIT] Size mismatch among Muon branches: pt=" + std::to_string(pts.size()) +
+                              ", eta=" + std::to_string(etas.size()) + ", phi=" + std::to_string(phis.size()) +
+                              ", charge=" + std::to_string(charges.size()) + ", nTrackerLayers=" + std::to_string(nLayers.size());
+            std::cerr << msg << std::endl;
+            throw std::runtime_error(msg);
         }
         for (size_t i = 0; i < pts.size(); i++) {
             float pt = pts[i];
@@ -347,6 +359,12 @@ void NanoAODAnalyzerrdframe::applyMuonScaleSmearing() {
     };
 
     auto muonscaremet = [](const floats &pts, const floats &ptcors, const floats &phis, float met, float metphi)->float {
+        if (pts.size() != ptcors.size() || pts.size() != phis.size()) {
+            std::string msg = "[ERROR] [ScaReKIT] muonscaremet size mismatch: pt=" + std::to_string(pts.size()) +
+                              ", ptcorr=" + std::to_string(ptcors.size()) + ", phi=" + std::to_string(phis.size());
+            std::cerr << msg << std::endl;
+            throw std::runtime_error(msg);
+        }
         double metx = met * std::cos(metphi);
         double mety = met * std::sin(metphi);
         for (size_t i = 0; i < pts.size(); i++) {
@@ -359,6 +377,12 @@ void NanoAODAnalyzerrdframe::applyMuonScaleSmearing() {
     };
 
     auto muonscaremetphi = [](const floats &pts, const floats &ptcors, const floats &phis, float met, float metphi)->float {
+        if (pts.size() != ptcors.size() || pts.size() != phis.size()) {
+            std::string msg = "[ERROR] [ScaReKIT] muonscaremetphi size mismatch: pt=" + std::to_string(pts.size()) +
+                              ", ptcorr=" + std::to_string(ptcors.size()) + ", phi=" + std::to_string(phis.size());
+            std::cerr << msg << std::endl;
+            throw std::runtime_error(msg);
+        }
         double metx = met * std::cos(metphi);
         double mety = met * std::sin(metphi);
         for (size_t i = 0; i < pts.size(); i++) {
@@ -378,10 +402,9 @@ void NanoAODAnalyzerrdframe::applyMuonScaleSmearing() {
                    .Define("skim_Muon_pt_scare", muonScareLambda, {"Muon_pt_uncor", "Muon_eta", "Muon_phi", "Muon_charge", "event", "luminosityBlock", "skim_Muon_nTrackerLayers_f"})
                    .Redefine("Muon_pt", "skim_Muon_pt_scare");
     } else {
-        // Process stage: evaluate from Muon_pt_uncor (or Muon_pt for legacy skims) and shift PuppiMET relative to current Muon_pt.
-        const std::string inputPtCol = hasPtUncor ? "Muon_pt_uncor" : "Muon_pt";
+        // Process stage: evaluate from Muon_pt_uncor and shift PuppiMET relative to current Muon_pt.
         _rlm = _rlm.Define("Muon_nTrackerLayers_f", "Muon_nTrackerLayers * 1.0f")
-                   .Define("Muon_pt_scare", muonScareLambda, {inputPtCol, "Muon_eta", "Muon_phi", "Muon_charge", "event", "luminosityBlock", "Muon_nTrackerLayers_f"})
+                   .Define("Muon_pt_scare", muonScareLambda, {"Muon_pt_uncor", "Muon_eta", "Muon_phi", "Muon_charge", "event", "luminosityBlock", "Muon_nTrackerLayers_f"})
                    .Define("PuppiMET_pt_mu_unsmear", "PuppiMET_pt")
                    .Define("PuppiMET_phi_mu_unsmear", "PuppiMET_phi")
                    .Redefine("PuppiMET_phi", muonscaremetphi, {"Muon_pt", "Muon_pt_scare", "Muon_phi", "PuppiMET_pt_mu_unsmear", "PuppiMET_phi_mu_unsmear"})
@@ -409,8 +432,9 @@ void NanoAODAnalyzerrdframe::applyElectronScaleSmearing() {
     }
 
     if (elecEraFolder.empty()) {
-        std::cerr << "[ERROR] [EGM S&S] Era not recognized for Run 3 electron scale/smearing!" << std::endl;
-        return;
+        std::string msg = "[ERROR] [EGM S&S] Era not recognized for Run 3 electron scale/smearing (year='" + _year + "')!";
+        std::cerr << msg << std::endl;
+        throw std::runtime_error(msg);
     }
 
     const bool isPostSkim = isDefined("nelepass");
@@ -418,8 +442,9 @@ void NanoAODAnalyzerrdframe::applyElectronScaleSmearing() {
 
     if (isPostSkim) {
         if (!hasPtUncor) {
-            std::cerr << "[ERROR] [EGM S&S] Electron_pt_uncor branch is missing in skimmed input!" << std::endl;
-            return;
+            std::string msg = "[ERROR] [EGM S&S] Electron_pt_uncor branch is missing in skimmed input!";
+            std::cerr << msg << std::endl;
+            throw std::runtime_error(msg);
         }
         // In Process stage, Data and nominal/non-EGM-syst MC already have S&S applied to Electron_pt and PuppiMET in Skim.
         if (_isData || (_syst.find("elescale") == std::string::npos && _syst.find("elesmear") == std::string::npos)) {
@@ -428,15 +453,27 @@ void NanoAODAnalyzerrdframe::applyElectronScaleSmearing() {
         }
     }
 
+    const bool hasElePt = isDefined("Electron_pt");
+    const bool hasEleEta = isDefined("Electron_eta");
+    const bool hasElePhi = isDefined("Electron_phi");
     const bool hasR9 = isDefined("Electron_r9");
     const bool hasDeltaEtaSC = isDefined("Electron_deltaEtaSC");
     const bool hasSeedGain = isDefined("Electron_seedGain");
-    if (!hasR9 || !hasDeltaEtaSC || !hasSeedGain) {
-        std::cerr << "[ERROR] [EGM S&S] Missing required Electron S&S branch(es): "
-                  << "Electron_r9=" << hasR9
-                  << ", Electron_deltaEtaSC=" << hasDeltaEtaSC
-                  << ", Electron_seedGain=" << hasSeedGain << std::endl;
-        return;
+    const bool hasRun = isDefined("run");
+    const bool hasEvt = isDefined("event");
+    const bool hasLumi = isDefined("luminosityBlock");
+    if (!hasElePt || !hasEleEta || !hasElePhi || !hasR9 || !hasDeltaEtaSC || !hasSeedGain || !hasRun || !hasEvt || !hasLumi) {
+        std::string msg = "[ERROR] [EGM S&S] Missing required Electron S&S branch(es): Electron_pt=" + std::to_string(hasElePt) +
+                          ", Electron_eta=" + std::to_string(hasEleEta) +
+                          ", Electron_phi=" + std::to_string(hasElePhi) +
+                          ", Electron_r9=" + std::to_string(hasR9) +
+                          ", Electron_deltaEtaSC=" + std::to_string(hasDeltaEtaSC) +
+                          ", Electron_seedGain=" + std::to_string(hasSeedGain) +
+                          ", run=" + std::to_string(hasRun) +
+                          ", event=" + std::to_string(hasEvt) +
+                          ", luminosityBlock=" + std::to_string(hasLumi);
+        std::cerr << msg << std::endl;
+        throw std::runtime_error(msg);
     }
 
     std::string ssFile = "data/ElectronSF/" + elecEraFolder + "/electronSS_EtDependent.json.gz";
@@ -451,12 +488,16 @@ void NanoAODAnalyzerrdframe::applyElectronScaleSmearing() {
                                                          UInt_t run, ULong64_t evt, UInt_t lumi)->floats {
         floats out;
         out.reserve(pts.size());
-        if (deltaEtas.size() != pts.size() || r9s.size() != pts.size() || seedGains.size() != pts.size()) {
-            std::cerr << "[ERROR] [EGM S&S] Branch size mismatch with Electron_pt (" << pts.size()
-                      << "): deltaEtaSC=" << deltaEtas.size()
-                      << ", r9=" << r9s.size()
-                      << ", seedGain=" << seedGains.size() << std::endl;
-            return pts;
+        if (etas.size() != pts.size() || phis.size() != pts.size() ||
+            deltaEtas.size() != pts.size() || r9s.size() != pts.size() || seedGains.size() != pts.size()) {
+            std::string msg = "[ERROR] [EGM S&S] Branch size mismatch with Electron_pt (" + std::to_string(pts.size()) +
+                              "): eta=" + std::to_string(etas.size()) +
+                              ", phi=" + std::to_string(phis.size()) +
+                              ", deltaEtaSC=" + std::to_string(deltaEtas.size()) +
+                              ", r9=" + std::to_string(r9s.size()) +
+                              ", seedGain=" + std::to_string(seedGains.size());
+            std::cerr << msg << std::endl;
+            throw std::runtime_error(msg);
         }
         for (size_t i = 0; i < pts.size(); i++) {
             float pt = pts[i];
@@ -481,6 +522,12 @@ void NanoAODAnalyzerrdframe::applyElectronScaleSmearing() {
     };
 
     auto elescaremet = [](const floats &pts, const floats &ptcors, const floats &phis, float met, float metphi)->float {
+        if (pts.size() != ptcors.size() || pts.size() != phis.size()) {
+            std::string msg = "[ERROR] [EGM S&S] elescaremet size mismatch: pt=" + std::to_string(pts.size()) +
+                              ", ptcorr=" + std::to_string(ptcors.size()) + ", phi=" + std::to_string(phis.size());
+            std::cerr << msg << std::endl;
+            throw std::runtime_error(msg);
+        }
         double metx = met * std::cos(metphi);
         double mety = met * std::sin(metphi);
         for (size_t i = 0; i < pts.size(); i++) {
@@ -493,6 +540,12 @@ void NanoAODAnalyzerrdframe::applyElectronScaleSmearing() {
     };
 
     auto elescaremetphi = [](const floats &pts, const floats &ptcors, const floats &phis, float met, float metphi)->float {
+        if (pts.size() != ptcors.size() || pts.size() != phis.size()) {
+            std::string msg = "[ERROR] [EGM S&S] elescaremetphi size mismatch: pt=" + std::to_string(pts.size()) +
+                              ", ptcorr=" + std::to_string(ptcors.size()) + ", phi=" + std::to_string(phis.size());
+            std::cerr << msg << std::endl;
+            throw std::runtime_error(msg);
+        }
         double metx = met * std::cos(metphi);
         double mety = met * std::sin(metphi);
         for (size_t i = 0; i < pts.size(); i++) {
@@ -531,12 +584,14 @@ void NanoAODAnalyzerrdframe::calculateElectronSF(string elecFile, string elecYea
     // Electron SF
     cout << "Loading Electron SF" << endl;
     if (elecFile.empty() || elecYear.empty()) {
-        std::cerr << "[ERROR] calculateElectronSF: elecFile ('" << elecFile << "') or elecYear ('" << elecYear << "') is empty!" << std::endl;
-        return;
+        std::string msg = "[ERROR] calculateElectronSF: elecFile ('" + elecFile + "') or elecYear ('" + elecYear + "') is empty!";
+        std::cerr << msg << std::endl;
+        throw std::runtime_error(msg);
     }
     if (!isDefined("Electron_pt") || !isDefined("Electron_eta") || !isDefined("Electron_deltaEtaSC") || !isDefined("Electron_phi")) {
-        std::cerr << "[ERROR] calculateElectronSF: Missing required Electron_pt, Electron_eta, Electron_deltaEtaSC, or Electron_phi branch!" << std::endl;
-        return;
+        std::string msg = "[ERROR] calculateElectronSF: Missing required Electron_pt, Electron_eta, Electron_deltaEtaSC, or Electron_phi branch!";
+        std::cerr << msg << std::endl;
+        throw std::runtime_error(msg);
     }
 
     auto elecSFreader = loadCorrectionSet("data/ElectronSF/"+elecFile+"/electron.json.gz");
@@ -549,11 +604,12 @@ void NanoAODAnalyzerrdframe::calculateElectronSF(string elecFile, string elecYea
             std::string wp = var;
             if (pt.size() == 1){
                 if (eta.size() != pt.size() || deltaEtaSC.size() != pt.size() || phi.size() != pt.size()) {
-                    std::cerr << "[ERROR] calculateElectronSF: Size mismatch among Electron_pt (" << pt.size()
-                              << "), Electron_eta (" << eta.size()
-                              << "), Electron_deltaEtaSC (" << deltaEtaSC.size()
-                              << "), Electron_phi (" << phi.size() << ")!" << std::endl;
-                    return {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
+                    std::string msg = "[ERROR] calculateElectronSF: Size mismatch among Electron_pt (" + std::to_string(pt.size()) +
+                                      "), Electron_eta (" + std::to_string(eta.size()) +
+                                      "), Electron_deltaEtaSC (" + std::to_string(deltaEtaSC.size()) +
+                                      "), Electron_phi (" + std::to_string(phi.size()) + ")!";
+                    std::cerr << msg << std::endl;
+                    throw std::runtime_error(msg);
                 }
                 float scEta = eta[0] + deltaEtaSC[0];
                 float sf = 1.0f, sf_up = 1.0f, sf_down = 1.0f;
@@ -586,7 +642,9 @@ void NanoAODAnalyzerrdframe::calculateElectronSF(string elecFile, string elecYea
                         syst_up = sf + err_syst;
                         syst_down = sf - err_syst;
                     } else {
-                        std::cerr << "[ERROR] calculateElectronSF: Unrecognized elecYear '" << elecYear << "' for Electron-ID-SF!" << std::endl;
+                        std::string msg = "[ERROR] calculateElectronSF: Unrecognized elecYear '" + elecYear + "' for Electron-ID-SF!";
+                        std::cerr << msg << std::endl;
+                        throw std::runtime_error(msg);
                     }
                 } catch (const std::exception &e) {
                     std::cerr << "[ERROR] calculateElectronSF (ID/Reco): evaluate failed (year=" << elecYear
@@ -619,21 +677,29 @@ void NanoAODAnalyzerrdframe::calculateElectronSF(string elecFile, string elecYea
     auto elecHltSFreader = loadCorrectionSet("data/ElectronSF/"+elecFile+"/electronHlt.json.gz");
     auto _elechlt = elecHltSFreader->at("Electron-HLT-SF");
 
-    auto elecSFTrg = [this, _elechlt, elecYear](const floats &pt, const floats &eta)->floats {
+    auto elecSFTrg = [this, _elechlt, elecYear](const floats &pt, const floats &eta, const floats &deltaEtaSC)->floats {
         floats wVec;
         wVec.reserve(3); // cent, up, down
         string hltpath = "HLT_SF_Ele30_MVAiso90ID";
         if (pt.size() == 1){
+            if (eta.size() != pt.size() || deltaEtaSC.size() != pt.size()) {
+                std::string msg = "[ERROR] calculateElectronSF (Trg): Size mismatch among Electron_pt (" + std::to_string(pt.size()) +
+                                  "), Electron_eta (" + std::to_string(eta.size()) +
+                                  "), Electron_deltaEtaSC (" + std::to_string(deltaEtaSC.size()) + ")!";
+                std::cerr << msg << std::endl;
+                throw std::runtime_error(msg);
+            }
+            float scEta = eta[0] + deltaEtaSC[0];
             try {
-                float sf = _elechlt->evaluate({elecYear, "sf", hltpath, eta[0], pt[0]});
-                float sf_up = _elechlt->evaluate({elecYear, "sfup", hltpath, eta[0], pt[0]});
-                float sf_down = _elechlt->evaluate({elecYear, "sfdown", hltpath, eta[0], pt[0]});
+                float sf = _elechlt->evaluate({elecYear, "sf", hltpath, scEta, pt[0]});
+                float sf_up = _elechlt->evaluate({elecYear, "sfup", hltpath, scEta, pt[0]});
+                float sf_down = _elechlt->evaluate({elecYear, "sfdown", hltpath, scEta, pt[0]});
                 wVec.emplace_back(sf);
                 wVec.emplace_back(sf_up);
                 wVec.emplace_back(sf_down);
             } catch (const std::exception &e) {
                 std::cerr << "[ERROR] calculateElectronSF (Trg): evaluate failed (year=" << elecYear
-                          << ", hlt=" << hltpath << ", eta=" << eta[0] << ", pt=" << pt[0]
+                          << ", hlt=" << hltpath << ", scEta=" << scEta << ", pt=" << pt[0]
                           << "): " << e.what() << std::endl;
                 throw;
             }
@@ -644,9 +710,9 @@ void NanoAODAnalyzerrdframe::calculateElectronSF(string elecFile, string elecYea
     };
 
     if (isDefined("elecWeightTrg")) {
-        _rlm = _rlm.Redefine("elecWeightTrg", elecSFTrg, {"Electron_pt","Electron_eta"});
+        _rlm = _rlm.Redefine("elecWeightTrg", elecSFTrg, {"Electron_pt","Electron_eta","Electron_deltaEtaSC"});
     } else {
-        _rlm = _rlm.Define("elecWeightTrg", elecSFTrg, {"Electron_pt","Electron_eta"});
+        _rlm = _rlm.Define("elecWeightTrg", elecSFTrg, {"Electron_pt","Electron_eta","Electron_deltaEtaSC"});
     }
 }
 

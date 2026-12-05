@@ -94,6 +94,7 @@ void NanoAODAnalyzerrdframe::skimJets(string cut) {
 
     // [JME-02] Synchronously skim energy fractions and ID branches to preserve vector length alignment with nJet
     if (isDefined("Jet_jetId"))            _rlm = _rlm.Redefine("Jet_jetId",            "Jet_jetId[jetcuts]");
+    if (isDefined("Jet_pt_preJER"))        _rlm = _rlm.Redefine("Jet_pt_preJER",        "Jet_pt_preJER[jetcuts]");
     if (isDefined("Jet_muEF"))             _rlm = _rlm.Redefine("Jet_muEF",             "Jet_muEF[jetcuts]");
     if (isDefined("Jet_chEmEF"))           _rlm = _rlm.Redefine("Jet_chEmEF",           "Jet_chEmEF[jetcuts]");
     if (isDefined("Jet_neEmEF"))           _rlm = _rlm.Redefine("Jet_neEmEF",           "Jet_neEmEF[jetcuts]");

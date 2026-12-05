@@ -272,6 +272,22 @@ void TopLFVAnalyzer::defineObjectSelection(){
 
     if (_isMuonCh){
         applyMuonScaleSmearing();
+        // Re-apply analysis signal muon pT threshold (> 50 GeV) after S&S variations
+        // so MC events in the Skim buffer zone (45 < pT <= 50 GeV) migrate across 50 GeV.
+        _rlm = _rlm.Define("muon_pt50_mask", "Muon_pt > 50.0f")
+                   .Redefine("Muon_pt",     "Muon_pt[muon_pt50_mask]")
+                   .Redefine("Muon_eta",    "Muon_eta[muon_pt50_mask]")
+                   .Redefine("Muon_phi",    "Muon_phi[muon_pt50_mask]")
+                   .Redefine("Muon_mass",   "Muon_mass[muon_pt50_mask]")
+                   .Redefine("Muon_charge", "Muon_charge[muon_pt50_mask]")
+                   .Redefine("nmuonpass",   "int(Muon_pt.size())");
+        if (isDefined("Muon_pfRelIso04_all")) _rlm = _rlm.Redefine("Muon_pfRelIso04_all", "Muon_pfRelIso04_all[muon_pt50_mask]");
+        if (isDefined("Muon_pt_uncor"))       _rlm = _rlm.Redefine("Muon_pt_uncor",       "Muon_pt_uncor[muon_pt50_mask]");
+        if (isDefined("Muon_tightId"))        _rlm = _rlm.Redefine("Muon_tightId",        "Muon_tightId[muon_pt50_mask]");
+        if (isDefined("Muon_looseId"))        _rlm = _rlm.Redefine("Muon_looseId",        "Muon_looseId[muon_pt50_mask]");
+        if (isDefined("Muon_nTrackerLayers")) _rlm = _rlm.Redefine("Muon_nTrackerLayers", "Muon_nTrackerLayers[muon_pt50_mask]");
+        if (isDefined("lep4vecs"))            _rlm = _rlm.Redefine("lep4vecs", ::gen4vec, {"Muon_pt", "Muon_eta", "Muon_phi", "Muon_mass"});
+        else                                  _rlm = _rlm.Define("lep4vecs",   ::gen4vec, {"Muon_pt", "Muon_eta", "Muon_phi", "Muon_mass"});
         if (!_isData) {
             std::string muonid = "NUM_TightID_DEN_TrackerMuons";
             std::string muoniso = "NUM_TightPFIso_DEN_TightID";
@@ -282,6 +298,22 @@ void TopLFVAnalyzer::defineObjectSelection(){
         selectTaus(s_taucut, tauYear, s_mu_vsjet, s_mu_vsmu, s_mu_vse); //VSjet VTight, VSmu Tight, VSe VVLoose
     } else {
         applyElectronScaleSmearing();
+        // Re-apply analysis signal electron pT threshold (> 50 GeV) after S&S variations
+        // so MC events in the Skim buffer zone (45 < pT <= 50 GeV) migrate across 50 GeV.
+        _rlm = _rlm.Define("ele_pt50_mask", "Electron_pt > 50.0f")
+                   .Redefine("Electron_pt",     "Electron_pt[ele_pt50_mask]")
+                   .Redefine("Electron_eta",    "Electron_eta[ele_pt50_mask]")
+                   .Redefine("Electron_phi",    "Electron_phi[ele_pt50_mask]")
+                   .Redefine("Electron_mass",   "Electron_mass[ele_pt50_mask]")
+                   .Redefine("Electron_charge", "Electron_charge[ele_pt50_mask]")
+                   .Redefine("nelepass",        "int(Electron_pt.size())");
+        if (isDefined("Electron_pfRelIso03_all")) _rlm = _rlm.Redefine("Electron_pfRelIso03_all", "Electron_pfRelIso03_all[ele_pt50_mask]");
+        if (isDefined("Electron_deltaEtaSC"))     _rlm = _rlm.Redefine("Electron_deltaEtaSC",     "Electron_deltaEtaSC[ele_pt50_mask]");
+        if (isDefined("Electron_r9"))             _rlm = _rlm.Redefine("Electron_r9",             "Electron_r9[ele_pt50_mask]");
+        if (isDefined("Electron_seedGain"))       _rlm = _rlm.Redefine("Electron_seedGain",       "Electron_seedGain[ele_pt50_mask]");
+        if (isDefined("Electron_pt_uncor"))       _rlm = _rlm.Redefine("Electron_pt_uncor",       "Electron_pt_uncor[ele_pt50_mask]");
+        if (isDefined("lep4vecs"))                _rlm = _rlm.Redefine("lep4vecs", ::gen4vec, {"Electron_pt", "Electron_eta", "Electron_phi", "Electron_mass"});
+        else                                      _rlm = _rlm.Define("lep4vecs",   ::gen4vec, {"Electron_pt", "Electron_eta", "Electron_phi", "Electron_mass"});
         if (!_isData) {
             std::string elecFile = "";
             std::string elecYear = "";

@@ -612,8 +612,12 @@ void NanoAODAnalyzerrdframe::selectTaus(string cut, string tauYear, string vsjet
     auto syst_unc = _syst;
 
     //TES var.
-    _rlm = _rlm.Define("Tau_pt_nom_tes", "Tau_pt");
     if (!_isData) {
+        if (!isDefined("Tau_pt_uncor")) {
+            std::string msg = "[ERROR] selectTaus: 'Tau_pt_uncor' branch not found in MC input! Cannot propagate TES shift to PuppiMET.";
+            std::cerr << msg << std::endl;
+            throw std::runtime_error(msg);
+        }
         // In the Process stage, Tau_pt has already been corrected by Tau_ES_nom in the skim.
         // Tau_ES_up and Tau_ES_down are stored as flat float vectors in the skim tree.
         // To apply the up/down variation: rescale by Tau_ES_up/Tau_ES_nom or Tau_ES_down/Tau_ES_nom.
@@ -628,7 +632,13 @@ void NanoAODAnalyzerrdframe::selectTaus(string cut, string tauYear, string vsjet
         }
         if (hasTauES && _syst.find("tesup") != std::string::npos) {
             _rlm = _rlm.Define("Tau_pt_unc_toapply",
-                               [](floats &es_nom, floats &es_up) -> floats {
+                               [](const floats &es_nom, const floats &es_up) -> floats {
+                                   if (es_nom.size() != es_up.size()) {
+                                       std::string msg = "[ERROR] selectTaus (tesup): Tau_ES_nom and Tau_ES_up size mismatch (" +
+                                                         std::to_string(es_nom.size()) + " vs " + std::to_string(es_up.size()) + ")";
+                                       std::cerr << msg << std::endl;
+                                       throw std::runtime_error(msg);
+                                   }
                                    floats out;
                                    out.reserve(es_nom.size());
                                    for (size_t i = 0; i < es_nom.size(); i++) {
@@ -643,7 +653,13 @@ void NanoAODAnalyzerrdframe::selectTaus(string cut, string tauYear, string vsjet
             std::cout << "[TES] Applied Tau_ES_up/Tau_ES_nom rescaling (tesup)\n";
         } else if (hasTauES && _syst.find("tesdown") != std::string::npos) {
             _rlm = _rlm.Define("Tau_pt_unc_toapply",
-                               [](floats &es_nom, floats &es_dn) -> floats {
+                               [](const floats &es_nom, const floats &es_dn) -> floats {
+                                   if (es_nom.size() != es_dn.size()) {
+                                       std::string msg = "[ERROR] selectTaus (tesdown): Tau_ES_nom and Tau_ES_down size mismatch (" +
+                                                         std::to_string(es_nom.size()) + " vs " + std::to_string(es_dn.size()) + ")";
+                                       std::cerr << msg << std::endl;
+                                       throw std::runtime_error(msg);
+                                   }
                                    floats out;
                                    out.reserve(es_nom.size());
                                    for (size_t i = 0; i < es_nom.size(); i++) {
@@ -715,7 +731,6 @@ void NanoAODAnalyzerrdframe::selectTaus(string cut, string tauYear, string vsjet
 
     _rlm = _rlm.Define("seltaucuts","taucuts && deeptauidcuts && leptauoverlap")
                .Define("Tau_pt_gen", "Tau_pt[seltaucuts]")
-               .Define("sel_Tau_pt_nom", "Tau_pt_nom_tes[seltaucuts]")
                .Redefine("Tau_pt", "Tau_pt[seltaucuts]")
                .Redefine("Tau_eta", "Tau_eta[seltaucuts]")
                .Redefine("Tau_phi", "Tau_phi[seltaucuts]")
@@ -726,27 +741,43 @@ void NanoAODAnalyzerrdframe::selectTaus(string cut, string tauYear, string vsjet
                .Define("ncleantaupass", "int(Tau_pt.size())")
                .Define("cleantau4vecs", ::gen4vec, {"Tau_pt", "Tau_eta", "Tau_phi", "Tau_mass"});
 
-    if (!_isData && (_syst.find("tesup") != std::string::npos || _syst.find("tesdown") != std::string::npos)) {
-        auto tesMetPt = [](const floats &pts_nom, const floats &pts_tes, const floats &phis, float met, float metphi) -> float {
+    if (!_isData) {
+        // Propagate total TES correction (nominal ES in Skim + tesup/tesdown in Process)
+        // relative to Tau_pt_uncor for selected clean taus to PuppiMET (and MET).
+        _rlm = _rlm.Define("sel_Tau_pt_uncor", "Tau_pt_uncor[seltaucuts]");
+
+        auto tesMetPt = [](const floats &pts_uncor, const floats &pts_tes, const floats &phis, float met, float metphi) -> float {
+            if (pts_uncor.size() != pts_tes.size() || pts_uncor.size() != phis.size()) {
+                std::string msg = "[ERROR] selectTaus (TES MET pt): vector size mismatch (uncor=" +
+                                  std::to_string(pts_uncor.size()) + ", tes=" + std::to_string(pts_tes.size()) +
+                                  ", phi=" + std::to_string(phis.size()) + ")";
+                std::cerr << msg << std::endl;
+                throw std::runtime_error(msg);
+            }
             double metx = met * std::cos(metphi);
             double mety = met * std::sin(metphi);
-            size_t n = std::min({pts_nom.size(), pts_tes.size(), phis.size()});
-            for (size_t i = 0; i < n; i++) {
-                double dpx = (pts_tes[i] - pts_nom[i]) * std::cos(phis[i]);
-                double dpy = (pts_tes[i] - pts_nom[i]) * std::sin(phis[i]);
+            for (size_t i = 0; i < pts_uncor.size(); i++) {
+                double dpx = (pts_tes[i] - pts_uncor[i]) * std::cos(phis[i]);
+                double dpy = (pts_tes[i] - pts_uncor[i]) * std::sin(phis[i]);
                 metx -= dpx;
                 mety -= dpy;
             }
             return static_cast<float>(std::sqrt(metx * metx + mety * mety));
         };
 
-        auto tesMetPhi = [](const floats &pts_nom, const floats &pts_tes, const floats &phis, float met, float metphi) -> float {
+        auto tesMetPhi = [](const floats &pts_uncor, const floats &pts_tes, const floats &phis, float met, float metphi) -> float {
+            if (pts_uncor.size() != pts_tes.size() || pts_uncor.size() != phis.size()) {
+                std::string msg = "[ERROR] selectTaus (TES MET phi): vector size mismatch (uncor=" +
+                                  std::to_string(pts_uncor.size()) + ", tes=" + std::to_string(pts_tes.size()) +
+                                  ", phi=" + std::to_string(phis.size()) + ")";
+                std::cerr << msg << std::endl;
+                throw std::runtime_error(msg);
+            }
             double metx = met * std::cos(metphi);
             double mety = met * std::sin(metphi);
-            size_t n = std::min({pts_nom.size(), pts_tes.size(), phis.size()});
-            for (size_t i = 0; i < n; i++) {
-                double dpx = (pts_tes[i] - pts_nom[i]) * std::cos(phis[i]);
-                double dpy = (pts_tes[i] - pts_nom[i]) * std::sin(phis[i]);
+            for (size_t i = 0; i < pts_uncor.size(); i++) {
+                double dpx = (pts_tes[i] - pts_uncor[i]) * std::cos(phis[i]);
+                double dpy = (pts_tes[i] - pts_uncor[i]) * std::sin(phis[i]);
                 metx -= dpx;
                 mety -= dpy;
             }
@@ -755,16 +786,16 @@ void NanoAODAnalyzerrdframe::selectTaus(string cut, string tauYear, string vsjet
 
         _rlm = _rlm.Define("PuppiMET_pt_tes_uncorr",  "PuppiMET_pt")
                    .Define("PuppiMET_phi_tes_uncorr", "PuppiMET_phi")
-                   .Redefine("PuppiMET_phi", tesMetPhi, {"sel_Tau_pt_nom", "Tau_pt", "Tau_phi", "PuppiMET_pt_tes_uncorr", "PuppiMET_phi_tes_uncorr"})
-                   .Redefine("PuppiMET_pt",  tesMetPt,  {"sel_Tau_pt_nom", "Tau_pt", "Tau_phi", "PuppiMET_pt_tes_uncorr", "PuppiMET_phi_tes_uncorr"});
+                   .Redefine("PuppiMET_phi", tesMetPhi, {"sel_Tau_pt_uncor", "Tau_pt", "Tau_phi", "PuppiMET_pt_tes_uncorr", "PuppiMET_phi_tes_uncorr"})
+                   .Redefine("PuppiMET_pt",  tesMetPt,  {"sel_Tau_pt_uncor", "Tau_pt", "Tau_phi", "PuppiMET_pt_tes_uncorr", "PuppiMET_phi_tes_uncorr"});
 
         if (isDefined("MET_pt") && isDefined("MET_phi")) {
             _rlm = _rlm.Define("MET_pt_tes_uncorr",  "MET_pt")
                        .Define("MET_phi_tes_uncorr", "MET_phi")
-                       .Redefine("MET_phi", tesMetPhi, {"sel_Tau_pt_nom", "Tau_pt", "Tau_phi", "MET_pt_tes_uncorr", "MET_phi_tes_uncorr"})
-                       .Redefine("MET_pt",  tesMetPt,  {"sel_Tau_pt_nom", "Tau_pt", "Tau_phi", "MET_pt_tes_uncorr", "MET_phi_tes_uncorr"});
+                       .Redefine("MET_phi", tesMetPhi, {"sel_Tau_pt_uncor", "Tau_pt", "Tau_phi", "MET_pt_tes_uncorr", "MET_phi_tes_uncorr"})
+                       .Redefine("MET_pt",  tesMetPt,  {"sel_Tau_pt_uncor", "Tau_pt", "Tau_phi", "MET_pt_tes_uncorr", "MET_phi_tes_uncorr"});
         }
-        std::cout << "[TES] Propagated tau energy scale variation to PuppiMET (and MET) for selected taus (" << _syst << ")\n";
+        std::cout << "[TES] Propagated (Tau_pt - Tau_pt_uncor) to PuppiMET (and MET) for selected taus [syst=" << _syst << "]\n";
     }
 
     if (!_isData) {
@@ -1332,6 +1363,11 @@ void NanoAODAnalyzerrdframe::selectJets(std::string cut) {
         }
 
         if (!jecFile.empty() && jesDir != 0.0f) {
+            if (!isDefined("Jet_pt_preJER")) {
+                std::string msg = "[ERROR] selectJets (JES): 'Jet_pt_preJER' branch not found! Cannot evaluate JES uncertainty on pre-JER jet pT.";
+                std::cerr << msg << std::endl;
+                throw std::runtime_error(msg);
+            }
             std::string jercPath = "data/JME/" + jecFile + "/jet_jerc.json.gz";
             std::cout << "[JES] Applying " << _syst << " -> key=" << corrKey
                       << " from " << jercPath << " (dir=" << (jesDir > 0.0f ? "+1" : "-1") << ")" << std::endl;
@@ -1346,6 +1382,12 @@ void NanoAODAnalyzerrdframe::selectJets(std::string cut) {
 
             if (flavMode == 0) {
                 auto calcJesScale = [_jesUnc, jesDir, corrKey](const floats &pts, const floats &etas) -> floats {
+                    if (pts.size() != etas.size()) {
+                        std::string msg = "[ERROR] selectJets (JES): Jet_pt_preJER and Jet_eta size mismatch (" +
+                                          std::to_string(pts.size()) + " vs " + std::to_string(etas.size()) + ")";
+                        std::cerr << msg << std::endl;
+                        throw std::runtime_error(msg);
+                    }
                     floats scales;
                     scales.reserve(pts.size());
                     for (size_t i = 0; i < pts.size(); i++) {
@@ -1362,7 +1404,7 @@ void NanoAODAnalyzerrdframe::selectJets(std::string cut) {
                     }
                     return scales;
                 };
-                _rlm = _rlm.Define("Jet_jes_scale", calcJesScale, {"Jet_pt", "Jet_eta"});
+                _rlm = _rlm.Define("Jet_jes_scale", calcJesScale, {"Jet_pt_preJER", "Jet_eta"});
             } else {
                 // Cast flavor/index columns to int (RVec<int>) for uniform v9/v12/v15 compatibility
                 const std::string partFlavExpr = isDefined("Jet_partonFlavour")
@@ -1382,6 +1424,12 @@ void NanoAODAnalyzerrdframe::selectJets(std::string cut) {
                 auto calcJesScaleFlav = [_jesUnc, jesDir, flavMode, corrKey](const floats &pts, const floats &etas,
                                                                     const ints &partflavs, const ints &genIdxs,
                                                                     const ints &genPartflavs, const ints &hadflavs) -> floats {
+                    if (pts.size() != etas.size()) {
+                        std::string msg = "[ERROR] selectJets (JES flav): Jet_pt_preJER and Jet_eta size mismatch (" +
+                                          std::to_string(pts.size()) + " vs " + std::to_string(etas.size()) + ")";
+                        std::cerr << msg << std::endl;
+                        throw std::runtime_error(msg);
+                    }
                     floats scales;
                     scales.reserve(pts.size());
                     const bool alignedPartFlav = (partflavs.size() == pts.size());
@@ -1421,7 +1469,7 @@ void NanoAODAnalyzerrdframe::selectJets(std::string cut) {
                 };
 
                 _rlm = _rlm.Define("Jet_jes_scale", calcJesScaleFlav,
-                                   {"Jet_pt", "Jet_eta", "Jet_partonFlavour_jes_i",
+                                   {"Jet_pt_preJER", "Jet_eta", "Jet_partonFlavour_jes_i",
                                     "Jet_genJetIdx_jes_i", "GenJet_partonFlavour_jes_i", "Jet_hadronFlavour_jes_i"});
             }
 
@@ -1509,6 +1557,11 @@ void NanoAODAnalyzerrdframe::selectJets(std::string cut) {
         }
 
         if (!jecFile.empty() && jerDir != 0.0f) {
+            if (!isDefined("Jet_pt_preJER")) {
+                std::string msg = "[ERROR] selectJets (JER): 'Jet_pt_preJER' branch not found! Cannot evaluate JER systematic on pre-JER jet pT.";
+                std::cerr << msg << std::endl;
+                throw std::runtime_error(msg);
+            }
             std::string jercPath = "data/JME/" + jecFile + "/jet_jerc.json.gz";
             const std::string jerSmearPath = "data/JME/jer_smear.json.gz";
             std::cout << "[JER] Applying " << _syst << " -> prefix=" << jerPrefix
@@ -1538,21 +1591,38 @@ void NanoAODAnalyzerrdframe::selectJets(std::string cut) {
                                     const ints &genidxs, const floats &genpts,
                                     const floats &genetas, const floats &genphis,
                                     float rho, ULong64_t event) -> floats {
+                if (pts.size() != etas.size() || pts.size() != phis.size() || pts.size() != genidxs.size()) {
+                    std::string msg = "[ERROR] selectJets (JER): jet branch size mismatch (pt=" + std::to_string(pts.size()) +
+                                      ", eta=" + std::to_string(etas.size()) + ", phi=" + std::to_string(phis.size()) +
+                                      ", genIdx=" + std::to_string(genidxs.size()) + "), event=" + std::to_string(event);
+                    std::cerr << msg << std::endl;
+                    throw std::runtime_error(msg);
+                }
                 floats scales;
                 scales.reserve(pts.size());
                 for (size_t i = 0; i < pts.size(); i++) {
                     float smear_nom = 1.0f;
                     float smear_var = 1.0f;
+                    int genidx = genidxs[i];
+                    if (genidx >= 0 && (static_cast<size_t>(genidx) >= genpts.size() ||
+                                        static_cast<size_t>(genidx) >= genetas.size() ||
+                                        static_cast<size_t>(genidx) >= genphis.size())) {
+                        std::string msg = "[ERROR] selectJets (JER): Jet_genJetIdx (" + std::to_string(genidx) +
+                                          ") out of bounds (nGenJet=" + std::to_string(genpts.size()) + ") at jet " +
+                                          std::to_string(i) + ", event=" + std::to_string(event);
+                        std::cerr << msg << std::endl;
+                        throw std::runtime_error(msg);
+                    }
                     try {
                         float reso   = _jerReso->evaluate({etas[i], pts[i], rho});
                         float sf_nom = _jerSF->evaluate({etas[i], pts[i]});
                         float sf_unc = _jerUnc->evaluate({etas[i], pts[i]});
-                        float sf_var = std::max(0.0f, sf_nom + jerDir * sf_unc);
+                        float sf_var = std::max(0.0f, sf_nom * (1.0f + jerDir * sf_unc));
 
                         float genPtForSmear = -1.0f;
-                        int genidx = (i < genidxs.size()) ? genidxs[i] : -1;
-                        if (genidx >= 0 && static_cast<size_t>(genidx) < genpts.size()) {
+                        if (genidx >= 0) {
                             float dPhi = std::abs(genphis[genidx] - phis[i]);
+                            if (dPhi > static_cast<float>(M_PI)) dPhi = 2.0f * static_cast<float>(M_PI) - dPhi;
                             float dEta = std::abs(genetas[genidx] - etas[i]);
                             float dR2  = dPhi * dPhi + dEta * dEta;
                             if (dR2 < 0.04f && std::abs(pts[i] - genpts[genidx]) < (3.0f * reso * pts[i])) {
@@ -1577,7 +1647,7 @@ void NanoAODAnalyzerrdframe::selectJets(std::string cut) {
             };
 
             _rlm = _rlm.Define("Jet_jer_scale", calcJerScale,
-                               {"Jet_pt", "Jet_eta", "Jet_phi", "Jet_genJetIdx_jer_i",
+                               {"Jet_pt_preJER", "Jet_eta", "Jet_phi", "Jet_genJetIdx_jer_i",
                                 "GenJet_pt", "GenJet_eta", "GenJet_phi",
                                 "Rho_fixedGridRhoFastjetAll", "event"})
                        .Define("Jet_pt_jer_shifted",   "Jet_pt * Jet_jer_scale")

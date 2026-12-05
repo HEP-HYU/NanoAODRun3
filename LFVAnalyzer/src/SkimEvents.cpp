@@ -7,6 +7,7 @@
 
 #include "SkimEvents.h"
 #include "utility.h"
+#include <stdexcept>
 
 SkimEvents::SkimEvents(TTree *t, std::string outfilename, std::string year, std::string ch, std::string syst, std::string jsonfname, string globaltag, int nthreads)
 :NanoAODAnalyzerrdframe(t, outfilename, year, ch, syst, jsonfname, globaltag, nthreads),_year(year),_ch(ch),_syst(syst)
@@ -135,10 +136,14 @@ void SkimEvents::defineObjectSelection(){
     //   - MVA-based WP90 isolation ID (mvaIso_WP90)
     //   - Exclude ECAL gap (1.4442 < |eta_SC| < 1.566) where reconstruction degrades
     //   - Supercluster eta is eta_SC = Electron_eta + Electron_deltaEtaSC
-    std::string muoncut  = "Muon_pt>50.0 && abs(Muon_eta)<2.4 && Muon_tightId && Muon_pfRelIso04_all<0.15";
+    // Signal lepton Skim pT buffer: keep Data at 50.0 GeV (nominal S&S is final),
+    // and open MC to 45.0 GeV so lepton scale/smearing migration across 50 GeV
+    // is preserved for downstream Process variations.
+    const std::string lepPtMin = _isData ? "50.0" : "45.0";
+    std::string muoncut  = "Muon_pt>" + lepPtMin + " && abs(Muon_eta)<2.4 && Muon_tightId && Muon_pfRelIso04_all<0.15";
     std::string vetomuon = "!muoncuts && Muon_pt>15.0 && abs(Muon_eta)<2.4 && Muon_looseId && Muon_pfRelIso04_all<0.25";
-    // Signal electron: WP90iso + pt>50 + |eta|<2.5 + ECAL gap exclusion
-    std::string eleccut  = "Electron_pt>50 && abs(Electron_eta)<2.5 && !(abs(Electron_eta + Electron_deltaEtaSC)>1.4442 && abs(Electron_eta + Electron_deltaEtaSC)<1.566) && Electron_mvaIso_WP90";
+    // Signal electron: WP90iso + pt>50 (45 GeV MC buffer) + |eta|<2.5 + ECAL gap exclusion
+    std::string eleccut  = "Electron_pt>" + lepPtMin + " && abs(Electron_eta)<2.5 && !(abs(Electron_eta + Electron_deltaEtaSC)>1.4442 && abs(Electron_eta + Electron_deltaEtaSC)<1.566) && Electron_mvaIso_WP90";
     // Veto electron: cutBased Veto WP (>= 1) + |eta|<2.5 + ECAL gap exclusion
     std::string vetoelec = "!elecuts && Electron_pt>15.0 && abs(Electron_eta)<2.5 && !(abs(Electron_eta + Electron_deltaEtaSC)>1.4442 && abs(Electron_eta + Electron_deltaEtaSC)<1.566) && Electron_cutBased >= 1";
     // [JME-02] Skim jet selection aligned with CMS JME Type-1 MET recommendation
@@ -197,9 +202,27 @@ void SkimEvents::defineCuts()
   cout << "Skim cut" << endl;
 
   if (_ch.find("muon") != std::string::npos) {
+      for (const auto &hlt : {"HLT_IsoMu24", "HLT_Mu50", "HLT_CascadeMu100", "HLT_HighPtTkMu100"}) {
+          if (!isDefined(hlt)) {
+              std::string msg = std::string("[ERROR] SkimEvents::defineCuts: Missing required muon HLT branch '") + hlt + "'!";
+              std::cerr << msg << std::endl;
+              throw std::runtime_error(msg);
+          }
+      }
       addCuts("(HLT_IsoMu24 || HLT_Mu50 || HLT_CascadeMu100 || HLT_HighPtTkMu100) && nmuonpass == 1 && PV_npvsGood > 0 && Flag_goodVertices && Flag_globalSuperTightHalo2016Filter && Flag_EcalDeadCellTriggerPrimitiveFilter && Flag_BadPFMuonFilter && Flag_BadPFMuonDzFilter && Flag_hfNoisyHitsFilter && Flag_eeBadScFilter && Flag_ecalBadCalibFilter && events_isVeto==0","0");
   } else if (_ch.find("electron") != std::string::npos) {
+      for (const auto &hlt : {"HLT_Ele30_WPTight_Gsf", "HLT_Ele115_CaloIdVT_GsfTrkIdT", "HLT_Ele50_CaloIdVT_GsfTrkIdT_PFJet165", "HLT_Photon200"}) {
+          if (!isDefined(hlt)) {
+              std::string msg = std::string("[ERROR] SkimEvents::defineCuts: Missing required electron HLT branch '") + hlt + "'!";
+              std::cerr << msg << std::endl;
+              throw std::runtime_error(msg);
+          }
+      }
       addCuts("(HLT_Ele30_WPTight_Gsf || HLT_Ele115_CaloIdVT_GsfTrkIdT || HLT_Ele50_CaloIdVT_GsfTrkIdT_PFJet165 || HLT_Photon200) && nelepass == 1 && PV_npvsGood > 0 && Flag_goodVertices && Flag_globalSuperTightHalo2016Filter && Flag_EcalDeadCellTriggerPrimitiveFilter && Flag_BadPFMuonFilter && Flag_BadPFMuonDzFilter && Flag_hfNoisyHitsFilter && Flag_eeBadScFilter && Flag_ecalBadCalibFilter && events_isVeto==0", "0");
+  } else {
+      std::string msg = "[ERROR] SkimEvents::defineCuts: Unrecognized channel '" + _ch + "'!";
+      std::cerr << msg << std::endl;
+      throw std::runtime_error(msg);
   }
 
   if (_isSignal){
@@ -242,6 +265,7 @@ void SkimEvents::defineMoreVars()
         addVartoStore("Jet_partonFlavour");
         addVartoStore("Jet_pt");
         addVartoStore("Jet_pt_uncorr");
+        addVartoStore("Jet_pt_preJER");
         addVartoStore("Jet_pt_unc");
         addVartoStore("Jet_jer");
         addVartoStore("Jet_eta");

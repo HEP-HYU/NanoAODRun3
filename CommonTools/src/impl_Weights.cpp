@@ -1,6 +1,7 @@
 #include "NanoAODAnalyzerrdframe.h"
 #include <iostream>
 #include <algorithm>
+#include <stdexcept>
 #include <vector>
 #include <fstream>
 #include <sstream>
@@ -84,6 +85,7 @@ void NanoAODAnalyzerrdframe::applyWeights(string pileFile, string map){
                     _rlm.Foreach(storePDFWeights, {"LHEPdfWeight", "genWeight"});
                 } catch (const std::exception& e) {
                     std::cerr << "[ERROR] applyWeights: Failed reading LHEPdfWeight: " << e.what() << std::endl;
+                    throw;
                 }
             } else {
                 std::cout << "[INFO] applyWeights: No LHEPdfWeight branch in this ROOT file." << std::endl;
@@ -94,6 +96,7 @@ void NanoAODAnalyzerrdframe::applyWeights(string pileFile, string map){
                     _rlm.Foreach(storePSWeights, {"PSWeight", "genWeight"});
                 } catch (const std::exception& e) {
                     std::cerr << "[ERROR] applyWeights: Failed reading PSWeight: " << e.what() << std::endl;
+                    throw;
                 }
             } else {
                 std::cout << "[INFO] applyWeights: No PSWeight branch in this ROOT file." << std::endl;
@@ -104,6 +107,7 @@ void NanoAODAnalyzerrdframe::applyWeights(string pileFile, string map){
                     _rlm.Foreach(storeScaleWeights, {"LHEScaleWeight", "genWeight"});
                 } catch (const std::exception& e) {
                     std::cerr << "[ERROR] applyWeights: Failed reading LHEScaleWeight: " << e.what() << std::endl;
+                    throw;
                 }
             } else {
                 std::cout << "[INFO] applyWeights: No LHEScaleWeight branch in this ROOT file." << std::endl;
@@ -115,8 +119,13 @@ void NanoAODAnalyzerrdframe::applyWeights(string pileFile, string map){
         if (_outfilename.find("WtoLNu") != std::string::npos || _outfilename.find("WtoENu") != std::string::npos
             || _outfilename.find("WtoMuNu") != std::string::npos || _outfilename.find("WtoTauNu") != std::string::npos) {
             std::cout << "WtoLNu" << std::endl;
-            _rlm = _rlm.Redefine("lhereweight","LHEWeight_originalXWGTUP/abs(LHEWeight_originalXWGTUP)");
-            _rlm = _rlm.Redefine("unitGenWeight","LHEWeight_originalXWGTUP/abs(LHEWeight_originalXWGTUP)");
+            if (!isDefined("LHEWeight_originalXWGTUP")) {
+                std::string msg = "[ERROR] applyWeights: Missing required 'LHEWeight_originalXWGTUP' branch for W+jets sample (" + _outfilename + ")!";
+                std::cerr << msg << std::endl;
+                throw std::runtime_error(msg);
+            }
+            _rlm = _rlm.Redefine("lhereweight","LHEWeight_originalXWGTUP != 0 ? LHEWeight_originalXWGTUP/abs(LHEWeight_originalXWGTUP) : 0");
+            _rlm = _rlm.Redefine("unitGenWeight","LHEWeight_originalXWGTUP != 0 ? LHEWeight_originalXWGTUP/abs(LHEWeight_originalXWGTUP) : 0");
         };
 
         
