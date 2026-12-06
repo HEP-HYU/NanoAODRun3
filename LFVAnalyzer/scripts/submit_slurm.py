@@ -149,10 +149,10 @@ def build_skim_tasks(args, skim_base, nano_base):
                             else:
                                 infile = line
                         elif args.path == "fnal":
-                            infile = "root://cmsxrootd.fnal.gov/" + line
+                            infile = "root://cmsxrootd.fnal.gov//" + line.lstrip("/")
                         else:
-                            prefix = args.path if args.path.endswith("/") else args.path + "/"
-                            infile = prefix + line.lstrip("/")
+                            prefix = args.path.rstrip("/")
+                            infile = f"{prefix}//{line.lstrip('/')}"
 
                         all_tasks.append({
                             "group_key": (year, ch, fname),
