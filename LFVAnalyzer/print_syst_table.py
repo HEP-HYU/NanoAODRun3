@@ -299,7 +299,7 @@ for key, value in unc_cat.items():
                     # skip only first hline
                     isTtbarTheorySyst = False
                     continue
-                if (key in ['toppt']) and 'STLFV' in line: continue
+                if (key in ['toppt']) and ('STLFV' in line or 'ST LFV' in line): continue
                 if any(str(x) in line[0] for x in list(range(1,10))): line = line[1:]
                 f1.write(line)
 

@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 import tensorflow as tf
-from sklearn.metrics import confusion_matrix
+from sklearn.metrics import confusion_matrix, roc_curve, roc_auc_score
 from sklearn.utils.multiclass import unique_labels
 
 def plot_confusion_matrix(y_true, y_pred, classes, normalize=False,  title=None, cmap=plt.cm.Blues, savename="./cm.pdf"):
@@ -137,3 +137,34 @@ def plot_roc_curve(fpr,tpr,auc,savedir="./"):
     plt.tight_layout()
     plt.savefig(os.path.join(savedir+'/fig_roc.pdf'))
     plt.gcf().clear()
+
+
+def plot_multiclass_roc(y_train, pred_train, y_val, pred_val, savedir="./"):
+    """Plot Train vs. Validation ROC curves and AUCs for ST LFV, TT LFV, and combined Signal."""
+    specs = [
+        ("ST LFV (OvR)",         lambda y: (y == 2).astype(int), lambda p: p[:, 2], "#006666"),
+        ("TT LFV (OvR)",         lambda y: (y == 1).astype(int), lambda p: p[:, 1], "#0055ff"),
+        ("Signal (ST+TT) vs Bkg", lambda y: (y != 0).astype(int), lambda p: p[:, 1] + p[:, 2], "#cc0066"),
+    ]
+    fig, ax = plt.subplots(figsize=(6.5, 6.0))
+    for name, y_fn, p_fn, color in specs:
+        y_tr_bin, s_tr = y_fn(y_train), p_fn(pred_train)
+        y_va_bin, s_va = y_fn(y_val), p_fn(pred_val)
+        fpr_tr, tpr_tr, _ = roc_curve(y_tr_bin, s_tr)
+        fpr_va, tpr_va, _ = roc_curve(y_va_bin, s_va)
+        auc_tr = roc_auc_score(y_tr_bin, s_tr)
+        auc_va = roc_auc_score(y_va_bin, s_va)
+        print(f"ROC {name}: train AUC = {auc_tr:.4f}, val AUC = {auc_va:.4f}")
+        ax.plot(fpr_va, tpr_va, color=color, linestyle="-",  linewidth=2.0, label=f"{name} val (AUC={auc_va:.4f})")
+        ax.plot(fpr_tr, tpr_tr, color=color, linestyle="--", linewidth=1.6, alpha=0.85, label=f"{name} train (AUC={auc_tr:.4f})")
+    ax.plot([0, 1], [0, 1], "k:", linewidth=1.0, alpha=0.6)
+    ax.set_xlim([0.0, 1.0])
+    ax.set_ylim([0.0, 1.0])
+    ax.set_xlabel("False Positive Rate")
+    ax.set_ylabel("True Positive Rate")
+    ax.grid(alpha=0.3)
+    ax.legend(loc="lower right", fontsize=8)
+    fig.tight_layout()
+    fig.savefig(os.path.join(savedir, "fig_roc_train_val.pdf"))
+    fig.savefig(os.path.join(savedir, "fig_roc_train_val.png"))
+    plt.close(fig)

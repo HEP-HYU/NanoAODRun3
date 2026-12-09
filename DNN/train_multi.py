@@ -264,14 +264,20 @@ loss_train = hist.history['loss']
 loss_val = hist.history['val_loss']
 plt.plot(loss_train, 'g', label='Training loss')
 plt.plot(loss_val, 'b', label='Validation loss')
+plt.xlabel('Epoch')
+plt.ylabel('Loss')
+plt.legend()
 plt.savefig(train_outdir+"/train_val_loss.png")
 plt.close()
 
 accuracy_training = hist.history['accuracy']
 accuracy_validation = hist.history['val_accuracy']
 
-plt.plot(accuracy_training, 'g', label='Training loss')
-plt.plot(accuracy_validation, 'b', label='Validation loss')
+plt.plot(accuracy_training, 'g', label='Training accuracy')
+plt.plot(accuracy_validation, 'b', label='Validation accuracy')
+plt.xlabel('Epoch')
+plt.ylabel('Accuracy')
+plt.legend()
 plt.savefig(train_outdir+'/acc_vs_epochs.png')
 plt.close()
 
@@ -312,3 +318,4 @@ plot_output_dist(train_result, val_result, sig="tt",savedir=train_outdir)
 val_result = pd.DataFrame(np.array([y_val.T, pred_val.T[2]]).T, columns=["True", "Pred"])
 train_result = pd.DataFrame(np.array([y_train.T, pred_train.T[2]]).T, columns=["True", "Pred"])
 plot_output_dist(train_result, val_result, sig="st",savedir=train_outdir)
+plot_multiclass_roc(y_train, pred_train, y_val, pred_val, savedir=train_outdir)

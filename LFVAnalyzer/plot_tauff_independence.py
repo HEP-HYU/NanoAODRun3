@@ -319,7 +319,7 @@ def _draw_two_pad_ratio(
     lat.DrawLatex(0.14, 0.935, "CMS")
     lat.SetTextFont(52)
     lat.SetTextSize(0.038)
-    lat.DrawLatex(0.225, 0.935, "Work in progress")
+    lat.DrawLatex(0.225, 0.935, "Private work")
     lat.SetTextFont(42)
     lat.SetTextAlign(31)
     ch_tex = "#mu#tau_{h}" if channel == "muon" else "e#tau_{h}"

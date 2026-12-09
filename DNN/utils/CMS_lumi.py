@@ -10,7 +10,7 @@ cmsText     = "CMS";
 cmsTextFont   = 61  
 
 writeExtraText = True
-extraText   = "Preliminary"
+extraText   = "Private work"
 extraTextFont = 52 
 
 lumiTextSize     = 0.45
