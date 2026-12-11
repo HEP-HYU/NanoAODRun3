@@ -1139,7 +1139,9 @@ void NanoAODAnalyzerrdframe::selectTaus(string cut, string tauYear, string vsjet
                    .Define("tauWeightIdVsEl",  tauSFIdVsEl,  {"Tau_eta","Tau_decayMode","Tau_genPartFlav"})
                    .Define("tauWeightIdVsMu",  tauSFIdVsMu,  {"Tau_eta","Tau_genPartFlav"});
 
-        _rlm = _rlm.Define("taugencut","Tau_genPartFlav == 5")
+        // [CODE-08] Genuine taus (5) and prompt leptons faking tau (1..4: e/mu) are modeled by MC + POG SFs;
+        // only jet->tau_h fakes (genPartFlav == 0) enter the ABCD fake factor subtraction and application.
+        _rlm = _rlm.Define("taugencut", "Tau_genPartFlav >= 1 && Tau_genPartFlav <= 5")
                    .Redefine("Tau_pt_gen", "Tau_pt[taugencut]");
 
         // --- Loose tau SFs: all columns aligned to Loose selection ---
@@ -1268,7 +1270,7 @@ void NanoAODAnalyzerrdframe::selectTaus(string cut, string tauYear, string vsjet
                    .Define("tauWeightIdVsMu_loose",  tauSFIdVsMu_loose,
                             {"Tau_eta_loose","Tau_genPartFlav_loose"});
 
-        _rlm = _rlm.Define("taugencut_loose","Tau_genPartFlav_loose == 5")
+        _rlm = _rlm.Define("taugencut_loose", "Tau_genPartFlav_loose >= 1 && Tau_genPartFlav_loose <= 5")
                    .Redefine("Tau_pt_loose_gen","Tau_pt_loose[taugencut_loose]");
     }
 }

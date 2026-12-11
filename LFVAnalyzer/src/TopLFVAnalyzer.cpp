@@ -401,7 +401,7 @@ void TopLFVAnalyzer::defineKinematicVars() {
     //defineVar("muonWeightIso", ::addMuonUnc, {"muonWeightIso"});
     //defineVar("muonWeightTrg", ::addMuonUnc, {"muonWeightTrg"});
 
-    // isFakeTau: true when the selected tau is not matched to a generator-level hadronic tau.
+    // isFakeTau: true when the selected tau is a jet->tau_h fake (genPartFlav == 0; excludes 1..5).
     // In data _isData guard below keeps it safe; in MC Tau_pt_gen is filled by selectTaus.
     if (!_isData) {
         addVar({"isFakeTau", "!(Tau_pt_gen.size()>0)"});
@@ -453,6 +453,7 @@ void TopLFVAnalyzer::defineKinematicVars() {
     addVar({"Tau1_mass",      "Tau_mass[0]",      ""});
     addVar({"Tau1_charge",    "Tau_charge[0]",    ""});
     addVar({"Tau1_decayMode", "Tau_decayMode[0]", ""});
+    addVar({"Tau1_genPartFlav", _isData ? "-1" : "int(Tau_genPartFlav[0])", ""});
 
     if (_isMuonCh) {
         addVar({"leptau_charge", "Muon1_charge * Tau1_charge", ""});
@@ -1173,7 +1174,7 @@ void TopLFVAnalyzer::bookHists() {
 
 double TopLFVAnalyzer::tauFF(std::string year_, std::string ch_, std::string unc_, int direction_,
                               floats &tau_pt_, floats &tau_gen_pt_, uchars &tau_dm_) {
-    // For genuine tau: FF and uncertainty are always 1.0.
+    // For genuine tau or prompt e/mu faking tau (Tau_genPartFlav 1..5): FF and uncertainty are always 1.0.
     if (tau_gen_pt_.size() > 0) return 1.0;
 
     // Guard: must have at least one selected tau (decay mode is mandatory).

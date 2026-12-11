@@ -56,12 +56,14 @@ void TauFakeFactorAnalyzer::defineMoreVars() {
         addVar({"Tau1_pt", "Tau_pt_loose[0]", ""});
         addVar({"Tau1_charge", "Tau_charge_loose[0]", ""});
         addVar({"Tau1_decayMode", "Tau_decayMode_loose[0]", ""});
+        addVar({"Tau1_genPartFlav", _isData ? "-1" : "int(Tau_genPartFlav_loose[0])", ""});
         addVar({"Tau1_pt_gen", "(Tau_pt_loose_gen.size() > 0) ? float(Tau_pt_loose_gen[0]) : -1.0f", ""});
         addVar({"Tau1_decayMode_gen", "(Tau_pt_loose_gen.size() > 0) ? int(Tau_decayMode_loose[0]) : -1", ""});
     } else {
         addVar({"Tau1_pt", "Tau_pt[0]", ""});
         addVar({"Tau1_charge", "Tau_charge[0]", ""});
         addVar({"Tau1_decayMode", "Tau_decayMode[0]", ""});
+        addVar({"Tau1_genPartFlav", _isData ? "-1" : "int(Tau_genPartFlav[0])", ""});
         addVar({"Tau1_pt_gen", "(Tau_pt_gen.size() > 0) ? float(Tau_pt_gen[0]) : -1.0f", ""});
         addVar({"Tau1_decayMode_gen", "(Tau_pt_gen.size() > 0) ? int(Tau_decayMode[0]) : -1", ""});
     }
@@ -116,7 +118,7 @@ void TauFakeFactorAnalyzer::bookHists() {
     // }
 
     add1DHist({"h_tau1_pt", ";#tau_{h} p_{T} (GeV);Events", 20, 0, 400}, "Tau1_pt", "eventWeight", "", "0", maxstep);
-    add1DHist({"h_tau1_gen_pt", ";#tau_{h} p_{T} (GeV) (MC: Tau_genPartFlav == 5);Events", 20, 0, 400}, "Tau1_pt_gen", "eventWeight", "", "0", maxstep);
+    add1DHist({"h_tau1_gen_pt", ";#tau_{h} p_{T} (GeV) (MC: Tau_genPartFlav 1..5);Events", 20, 0, 400}, "Tau1_pt_gen", "eventWeight", "", "0", maxstep);
     add1DHist({"h_tau1_decayMode", ";Decaymode of #tau_{h};Events", 15, 0, 15}, "Tau1_decayMode", "eventWeight", "", "0", maxstep);
     add1DHist({"h_tau1_decayMode_gen", ";Decaymode of #tau_{h};Events", 15, 0, 15}, "Tau1_decayMode_gen", "eventWeight", "", "0", maxstep);
 

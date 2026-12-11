@@ -205,6 +205,16 @@ def _load_region_hists(ROOT, version, channel, years, postfix):
                 h_nsub_mc = h_mc.Clone(f"nsub_mc_{reg}_{tag}_{yr}")
                 h_nsub_mc.SetDirectory(0)
                 h_nsub_mc.Add(h_gen, -1.0)
+                for b in range(0, h_nsub_mc.GetNbinsX() + 2):
+                    all_var = h_mc.GetBinError(b) ** 2
+                    gen_var = h_gen.GetBinError(b) ** 2
+                    fake_var = all_var - gen_var
+                    if fake_var < -1e-6 * max(all_var, 1.0):
+                        fail(
+                            f"Negative MC fake variance in {reg}/{tag}/{yr} bin {b}: "
+                            f"all_var={all_var}, gen_var={gen_var}"
+                        )
+                    h_nsub_mc.SetBinError(b, math.sqrt(max(0.0, fake_var)))
 
                 h_nsub_data = h_data.Clone(f"nsub_data_{reg}_{tag}_{yr}")
                 h_nsub_data.SetDirectory(0)
@@ -296,15 +306,19 @@ def _draw_two_pad_ratio(
 
     ymax = max(h1.GetMaximum(), h2.GetMaximum(), 0.05)
     h1.GetYaxis().SetTitle(y_title)
+    h1.GetYaxis().SetTitleFont(42)
+    h1.GetYaxis().SetLabelFont(42)
     h1.GetYaxis().SetTitleSize(0.052)
     h1.GetYaxis().SetLabelSize(0.045)
     h1.GetYaxis().SetTitleOffset(1.15)
+    h1.GetXaxis().SetTitleFont(42)
+    h1.GetXaxis().SetLabelFont(42)
     h1.GetXaxis().SetLabelSize(0.0)
-    h1.GetYaxis().SetRangeUser(0.0, max(0.5, 1.45 * ymax))
+    h1.GetYaxis().SetRangeUser(0.0, max(0.5, 1.55 * ymax))
     h1.Draw("E1")
     h2.Draw("E1 SAME")
 
-    leg = ROOT.TLegend(0.55, 0.72, 0.92, 0.88)
+    leg = ROOT.TLegend(0.56, 0.74, 0.93, 0.89)
     leg.SetBorderSize(0)
     leg.SetFillStyle(0)
     leg.SetTextSize(0.04)
@@ -327,8 +341,9 @@ def _draw_two_pad_ratio(
 
     if summary_text:
         lat.SetTextAlign(11)
-        lat.SetTextSize(0.036)
-        lat.DrawLatex(0.18, 0.83, summary_text)
+        lat.SetTextSize(0.034)
+        for idx, line_txt in enumerate(summary_text.split("\n")):
+            lat.DrawLatex(0.17, 0.84 - 0.05 * idx, line_txt)
 
     # Lower ratio pad
     pad_lo.cd()
@@ -340,12 +355,16 @@ def _draw_two_pad_ratio(
     h_ratio.SetMarkerStyle(20)
     h_ratio.SetMarkerSize(0.9)
     h_ratio.GetYaxis().SetTitle(ratio_title)
+    h_ratio.GetYaxis().SetTitleFont(42)
+    h_ratio.GetYaxis().SetLabelFont(42)
     h_ratio.GetYaxis().SetTitleSize(0.105)
     h_ratio.GetYaxis().SetLabelSize(0.095)
     h_ratio.GetYaxis().SetTitleOffset(0.55)
     h_ratio.GetYaxis().SetNdivisions(505)
     h_ratio.GetYaxis().SetRangeUser(0.0, 2.2)
     h_ratio.GetXaxis().SetTitle(x_title)
+    h_ratio.GetXaxis().SetTitleFont(42)
+    h_ratio.GetXaxis().SetLabelFont(42)
     h_ratio.GetXaxis().SetTitleSize(0.115)
     h_ratio.GetXaxis().SetLabelSize(0.105)
     h_ratio.GetXaxis().SetTitleOffset(1.05)
@@ -409,7 +428,7 @@ def _run_for_era_set(ROOT, args, years, tag, era_label, outdir):
     inc_m = rows[0][1]
     ann = ""
     if inc_m["phi"] is not None and inc_m["k_os_ss"] is not None:
-        ann = f"#phi = {inc_m['phi']:+.4f} #pm {inc_m['dphi']:.4f},  K = {inc_m['k_os_ss']:.3f} #pm {inc_m['dk_os_ss']:.3f}"
+        ann = f"#phi = {inc_m['phi']:+.4f} #pm {inc_m['dphi']:.4f}\nK = {inc_m['k_os_ss']:.3f} #pm {inc_m['dk_os_ss']:.3f}"
 
     # 1. MisID prob vs pT: OS MC vs SS MC
     r_os_pt = rebinned["tos"]["pt_mc"].Clone(f"r_os_pt_{tag}")
